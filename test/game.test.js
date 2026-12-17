@@ -56,10 +56,10 @@ test('hết đường: thắng, ván mới, từ vừa dùng vẫn bị khoá', 
   assert.equal((await play(game, 'b', 'may rủi')).reason, 'used');
   assert.equal(store.top('g', 'vi')[0].points, 1);
 });
-test('tiếng anh, tối thiểu 3 chữ', async () => {
+test('tiếng anh, tối thiểu 2 chữ', async () => {
   const { game } = setup(async () => true);
   game.start('c', 'g', 'en');
-  assert.partialDeepStrictEqual(await play(game, 'a', 'em'), { result: 'bad', reason: 'short' });
+  assert.partialDeepStrictEqual(await play(game, 'a', 'e'), { result: 'bad', reason: 'short' });
   assert.equal((await play(game, 'a', 'eagle')).result, 'ok');
 });
 test('tra online: nhớ kết quả, lỗi thì không nhớ', async () => {
@@ -110,7 +110,7 @@ test('khởi động lại vẫn giữ ván và điểm', async () => {
 test('từ điển thật nạp được và có từ mở đầu', async () => {
   const store = new Store(':memory:');
   const dict = new Dictionary({ words: loadWords(), store, online: async () => false });
-  for (const [lang, w] of [['vi', 'may rủi'], ['vi', 'học sinh'], ['en', 'apple']]) assert.equal(await dict.check('g', lang, w), true, w);
+  for (const [lang, w] of [['vi', 'may rủi'], ['vi', 'học sinh'], ['en', 'apple'], ['en', 'on'], ['en', 'is'], ['en', 'to']]) assert.equal(await dict.check('g', lang, w), true, w);
   for (const lang of ['vi', 'en']) for (let i = 0; i < 50; i++) assert.ok(dict.hasNext('g', lang, dict.randomStart(lang), () => false));
 });
 test('20 người nhắn cùng lúc: chỉ người đầu tiên được tính', async () => {

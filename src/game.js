@@ -1,4 +1,4 @@
-import { parse, key, head, tail } from './text.js';
+import { EN_MIN_LETTERS, parse, key, head, tail } from './text.js';
 
 const START_TRIES = 50;
 /** Tiếng Anh gần như không bao giờ hết từ, nên chữ cuối nào xuất hiện đủ số lần này thì thắng. */
@@ -54,7 +54,7 @@ export class Game {
     // Chỉ kênh tiếng Anh có bộ đếm. Khi sai, số là của chữ đang chờ nối.
     const count = (w) => (lang === 'en' ? this.store.tailCount(channelId, lang, w) : undefined);
     const bad = (reason, detail) => ({ result: 'bad', reason, lang, word, count: count(game.current), ...detail });
-    if (lang === 'en' && word.length < 3) return bad('short');
+    if (lang === 'en' && word.length < EN_MIN_LETTERS) return bad('short');
     if (game.last_user === userId) return bad('twice');
     if (head(lang, k) !== tail(lang, key(game.current))) return bad('link', { need: tail(lang, game.current) });
     const wait = this.store.turnsToWait(channelId, k);

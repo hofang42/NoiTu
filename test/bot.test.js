@@ -99,7 +99,7 @@ test('sai thì trả lời đúng lý do, theo ngôn ngữ của kênh', async (
   assert.match((await say(d, 'a', 'may rủi')).replies[0], /chờ người khác/);
   d.store.startRound('c', 'g', 'en', 'apple');
   assert.deepEqual((await say(d, 'b', 'dog')).replies, ['The word must start with **E**.']);
-  assert.match((await say(d, 'b', 'ex')).replies[0], /at least 3 letters/);
+  assert.match((await say(d, 'b', 'e')).replies[0], /at least 2 letters/);
   d.dict.online = async () => null;
   const unsure = await say(d, 'b', 'elephant');
   assert.deepEqual(unsure.reactions, ['⚠️']);
@@ -151,4 +151,15 @@ test('kênh tiếng anh thả số sau tick hoặc X, đủ 10 thì báo thắng
   assert.deepEqual(win.reactions, ['✅', '🔟']);
   assert.equal(win.sent.length, 1);
   assert.match(win.sent[0], /10th word ending in \*\*E\*\*\. <@z> wins![\s\S]*New round: \*\*/);
+});
+test('dừng ván ngay sau khi thắng thì không báo ván mới', async () => {
+  const d = setup();
+  await cmd(d, 'batdau', { ngonngu: 'vi' });
+  await say(d, 'a', 'may rủi');
+  const sent = [];
+  await handleMessage({
+    author: { id: 'b', bot: false }, inGuild: () => true, channelId: 'c', content: 'rủi ro',
+    react: async () => { d.game.stop('c'); }, channel: { send: async (m) => sent.push(m.content) },
+  }, d.game);
+  assert.match(sent[0], /<@b> thắng!$/);
 });

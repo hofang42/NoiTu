@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import englishWords from 'an-array-of-english-words' with { type: 'json' };
-import { key, head, tail } from './text.js';
+import { EN_MIN_LETTERS, key, head, tail } from './text.js';
 
 const MIN_NEXT_FOR_START = 5;
 const EN_STARTS = ['apple', 'music', 'garden', 'planet', 'window', 'river', 'dragon', 'summer', 'coffee', 'rocket',
@@ -24,7 +24,7 @@ export function loadWords() {
     .filter((l) => l.endsWith('*'))
     .map((l) => l.slice(0, -1))
     .filter((w) => (index.get(tail('vi', key(w)))?.length ?? 0) >= MIN_NEXT_FOR_START);
-  return { vi: { all, starts }, en: { all: englishWords.filter((w) => /^[a-z]{3,}$/.test(w)), starts: EN_STARTS } };
+  return { vi: { all, starts }, en: { all: englishWords.filter((w) => w.length >= EN_MIN_LETTERS && /^[a-z]+$/.test(w)), starts: EN_STARTS } };
 }
 
 export class Dictionary {

@@ -1,7 +1,7 @@
 import {
   Client, Events, GatewayIntentBits, MessageFlags, PermissionFlagsBits, SlashCommandBuilder, InteractionContextType,
 } from 'discord.js';
-import { LANGS, parse, key, tail } from './text.js';
+import { EN_MIN_LETTERS, LANGS, parse, key, tail } from './text.js';
 import { FALLBACK, loadReactions } from './emoji.js';
 import { REUSE_AFTER } from './store.js';
 import { TAIL_WINS } from './game.js';
@@ -19,7 +19,7 @@ const EXPLAIN = {
     unknown: ({ word }) => `**${word}** is not in the dictionary.`,
     link: ({ need }) => `The word must start with **${need.toUpperCase()}**.`,
     twice: () => 'You just played. Wait for someone else to go next.',
-    short: () => 'The word must have at least 3 letters.',
+    short: () => `The word must have at least ${EN_MIN_LETTERS} letters.`,
     unsure: ({ word }) => `Could not look up **${word}** because the online dictionary is down. Please try again later.`,
   },
 };
@@ -86,10 +86,13 @@ export async function handleMessage(message, game, reactions = FALLBACK) {
   if (turn.result === 'win') {
     const { lang } = turn;
     const why = turn.byCount
-      ? `🏆 **${turn.word}** is the ${TAIL_WINS}th word ending in **${tail(lang, turn.word).toUpperCase()}**. <@${message.author.id}> wins!\nNew round: `
-      : `🏆 Không còn từ nào nối được **${turn.word}**, <@${message.author.id}> thắng!\nVán mới: `;
+      ? `🏆 **${turn.word}** is the ${TAIL_WINS}th word ending in **${tail(lang, turn.word).toUpperCase()}**. <@${message.author.id}> wins!`
+      : `🏆 Không còn từ nào nối được **${turn.word}**, <@${message.author.id}> thắng!`;
+    // Ván mới có thể đã bị dừng trong lúc chờ thả reaction.
+    const next = game.store.game(message.channelId)?.current === turn.next
+      ? `\n${lang === 'en' ? 'New round' : 'Ván mới'}: ${prompt(lang, turn.next)}` : '';
     await message.channel.send({
-      content: why + prompt(lang, turn.next),
+      content: why + next,
       allowedMentions: { parse: [] },
     });
   }
@@ -146,8 +149,8 @@ export async function handleCommand(interaction, { game, store, dict }) {
   }
   if (sub === 'themtu') {
     const word = parse(current.lang, options.getString('tu'));
-    if (!word || (current.lang === 'en' && word.length < 3)) {
-      return whisper(current.lang === 'vi' ? 'Từ phải có đúng 2 tiếng.' : 'Từ phải là 1 từ tiếng Anh, ít nhất 3 chữ.');
+    if (!word || (current.lang === 'en' && word.length < EN_MIN_LETTERS)) {
+      return whisper(current.lang === 'vi' ? 'Từ phải có đúng 2 tiếng.' : `Từ phải là 1 từ tiếng Anh, ít nhất ${EN_MIN_LETTERS} chữ cái.`);
     }
     dict.add(guildId, current.lang, word);
     return interaction.reply(`📖 Đã thêm **${key(word)}** vào từ điển ${LANGS[current.lang]} của server.`);

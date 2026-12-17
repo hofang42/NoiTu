@@ -1,4 +1,6 @@
 export const LANGS = { vi: 'Tiếng Việt', en: 'English' };
+/** Từ tiếng Anh phải có ít nhất chừng này chữ cái. */
+export const EN_MIN_LETTERS = 2;
 
 const SHAPE = { vi: /^\p{L}+ \p{L}+$/u, en: /^[a-z]+$/ };
 

@@ -5,7 +5,7 @@
 ## Luật
 - Mỗi kênh một ngôn ngữ (vi hoặc en).
 - vi: đúng 2 tiếng, tiếng đầu = tiếng cuối từ trước (đúng dấu; `hoà` = `hòa`).
-- en: 1 từ ≥ 3 chữ, chữ đầu = chữ cuối từ trước.
+- en: 1 từ ≥ 2 chữ cái, chữ đầu = chữ cuối từ trước.
 - ❌: nối sai, không có trong từ điển, đã dùng trong 50 lượt gần đây, một người đi hai lượt liền. Không mất lượt.
 - ⚠️: từ không có sẵn và mọi nguồn online đều lỗi; thử lại sau.
 - Hết từ nối được (theo các từ bot đã biết): người vừa đi thắng, bot ra từ mới.
