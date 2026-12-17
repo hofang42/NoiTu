@@ -161,3 +161,31 @@ test('mở được database cũ chưa có cột turn', () => {
   store.close();
   rmSync(dir, { recursive: true });
 });
+test('tiếng anh: chữ cuối xuất hiện lần thứ 10 thì thắng, ván mới đếm lại', async () => {
+  const { game, store } = setup(async () => true);
+  store.startRound('c', 'g', 'en', 'apple');
+  for (let i = 2; i <= 9; i++) {
+    const r = await play(game, `u${i}`, `e${'x'.repeat(i)}e`);
+    assert.partialDeepStrictEqual(r, { result: 'ok', count: i });
+  }
+  // sai thì không tăng, số vẫn là của chữ đang chờ nối
+  assert.partialDeepStrictEqual(await play(game, 'z', 'dog'), { result: 'bad', reason: 'link', count: 9 });
+  assert.partialDeepStrictEqual(await play(game, 'z', 'eagle'), { result: 'win', byCount: true, count: 10 });
+  assert.equal(store.tailCount('c', 'en', store.game('c').current), 1);
+  store.removeGame('c');
+  assert.equal(store.tailCount('c', 'en', 'apple'), 0);
+});
+test('tiếng anh: mỗi chữ cuối đếm riêng, không cần liên tiếp', async () => {
+  const { game, store, dict } = setup(async () => true);
+  dict.add('g', 'en', 'ocean'); // để ván không hết từ sớm
+  store.startRound('c', 'g', 'en', 'hello');
+  assert.equal((await play(game, 'a', 'orange')).count, 1);
+  assert.equal((await play(game, 'b', 'ego')).count, 2);
+  assert.equal((await play(game, 'a', 'onto')).count, 3);
+});
+test('tiếng việt không đếm đuôi', async () => {
+  const { game } = setup();
+  game.start('c', 'g', 'vi');
+  assert.equal((await play(game, 'a', 'may rủi')).count, undefined);
+  assert.equal((await play(game, 'b', 'may mắn')).count, undefined);
+});

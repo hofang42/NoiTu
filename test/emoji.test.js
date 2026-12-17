@@ -15,8 +15,9 @@ test('dùng lại emoji đã có, chỉ tải cái còn thiếu', async () => {
       return emoji(name);
     },
   });
-  assert.deepEqual(created, ['noitu_bad', 'noitu_unsure']);
-  assert.deepEqual(reactions, { ok: '<a:noitu_ok:1>', bad: '<a:noitu_bad:1>', unsure: '<a:noitu_unsure:1>' });
+  assert.equal(created.length, 12);
+  assert.ok(!created.includes('noitu_ok'));
+  assert.deepEqual(reactions, Object.fromEntries(Object.keys(FALLBACK).map((k) => [k, `<a:noitu_${k}:1>`])));
 });
 test('tải lên lỗi thì dùng emoji thường', async () => {
   const reactions = await loadReactions({ fetch: async () => [], create: async () => { throw new Error('x'); } });

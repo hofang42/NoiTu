@@ -136,3 +136,19 @@ test('danh sách quá dài thì rút gọn cho vừa một tin', async () => {
   const hidden = Number(reply.match(/và (\d+) từ nữa$/)[1]);
   assert.equal(reply.split('\n')[1].split(', ').length + hidden, 500);
 });
+test('kênh tiếng anh thả số sau tick hoặc X, đủ 10 thì báo thắng', async () => {
+  const d = setup();
+  d.dict.online = async () => true;
+  d.dict.add('g', 'en', 'earth'); // để ván không hết từ sớm
+  d.store.startRound('c', 'g', 'en', 'apple');
+  assert.deepEqual((await say(d, 'a', 'eagle')).reactions, ['✅', '2️⃣']);
+  assert.deepEqual((await say(d, 'b', 'dog')).reactions, ['❌', '2️⃣']);
+  for (let i = 3; i <= 8; i++) await say(d, `u${i}`, `e${'x'.repeat(i)}e`);
+  const ninth = await say(d, 'y', 'eye');
+  assert.deepEqual(ninth.reactions, ['✅', '9️⃣']);
+  assert.match(ninth.sent[0], /\*\*E\*\*: 9\/10/);
+  const win = await say(d, 'z', 'ease');
+  assert.deepEqual(win.reactions, ['✅', '🔟']);
+  assert.equal(win.sent.length, 1);
+  assert.match(win.sent[0], /10th word ending in \*\*E\*\*\. <@z> wins![\s\S]*New round: \*\*/);
+});

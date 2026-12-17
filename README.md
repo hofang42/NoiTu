@@ -4,6 +4,8 @@ Nhắn từ vào kênh, bot thả dấu tick xanh (động) nếu đúng, dấu 
 
 Từ đã dùng bị khoá trong 50 lượt đúng tiếp theo của kênh (tính cả qua ván mới), sau đó dùng lại được. Hết từ nối được thì người vừa nối thắng.
 
+Kênh tiếng Anh có thêm luật: mỗi ván đếm số từ kết thúc bằng từng chữ cái (tính cả từ mở đầu), ai nối từ làm một chữ đạt 10 lần thì thắng. Bot thả số đếm ngay sau tick hoặc X.
+
 ## Cài đặt
 
 1. Vào https://discord.com/developers/applications → **New Application** → mục **Bot**:

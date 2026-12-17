@@ -1,6 +1,8 @@
 import { parse, key, head, tail } from './text.js';
 
 const START_TRIES = 50;
+/** Tiếng Anh gần như không bao giờ hết từ, nên chữ cuối nào xuất hiện đủ số lần này thì thắng. */
+export const TAIL_WINS = 10;
 
 export class Game {
   #queues = new Map();
@@ -49,7 +51,9 @@ export class Game {
     if (!word) return null;
 
     const k = key(word);
-    const bad = (reason, detail) => ({ result: 'bad', reason, lang, word, ...detail });
+    // Chỉ kênh tiếng Anh có bộ đếm. Khi sai, số là của chữ đang chờ nối.
+    const count = (w) => (lang === 'en' ? this.store.tailCount(channelId, lang, w) : undefined);
+    const bad = (reason, detail) => ({ result: 'bad', reason, lang, word, count: count(game.current), ...detail });
     if (lang === 'en' && word.length < 3) return bad('short');
     if (game.last_user === userId) return bad('twice');
     if (head(lang, k) !== tail(lang, key(game.current))) return bad('link', { need: tail(lang, game.current) });
@@ -63,7 +67,9 @@ export class Game {
     if (!known) return bad('unknown');
 
     this.store.accept(game, word, userId);
-    if (this.dict.hasNext(guildId, lang, word, this.#isUsed(channelId))) return { result: 'ok' };
-    return { result: 'win', word, next: this.start(channelId, guildId, lang).word };
+    const reached = count(word);
+    const byCount = reached >= TAIL_WINS;
+    if (!byCount && this.dict.hasNext(guildId, lang, word, this.#isUsed(channelId))) return { result: 'ok', lang, word, count: reached };
+    return { result: 'win', lang, word, count: reached, byCount, next: this.start(channelId, guildId, lang).word };
   }
 }

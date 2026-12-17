@@ -4,6 +4,7 @@ import {
 import { LANGS, parse, key, tail } from './text.js';
 import { FALLBACK, loadReactions } from './emoji.js';
 import { REUSE_AFTER } from './store.js';
+import { TAIL_WINS } from './game.js';
 
 const EXPLAIN = {
   vi: {
@@ -66,21 +67,29 @@ export async function handleMessage(message, game, reactions = FALLBACK) {
   const turn = await game.play({ channelId: message.channelId, userId: message.author.id, text: message.content });
   if (!turn) return;
   // Reaction lỗi (tin bị xoá, thiếu quyền) vẫn phải báo từ mới, vì ván đã đổi.
-  const kind = turn.result === 'win' ? 'ok' : turn.result;
-  await message.react(reactions[kind]).catch((e) => {
+  const react = (kind) => message.react(reactions[kind]).catch((e) => {
     if (reactions[kind] === FALLBACK[kind]) throw e;
     return message.react(FALLBACK[kind]); // emoji động bị xoá thì dùng emoji thường
   }).catch((e) => console.error('Không thả được reaction:', e.message));
+  await react(turn.result === 'win' ? 'ok' : turn.result);
+  if (turn.count >= 1 && turn.count <= TAIL_WINS) await react(turn.count);
   const explain = EXPLAIN[turn.lang]?.[turn.reason ?? turn.result];
   if (explain) {
     await message.reply({ content: explain(turn), allowedMentions: { parse: [], repliedUser: false } })
       .catch((e) => console.error('Không trả lời được:', e.message));
   }
-  if (turn.result === 'win') {
-    const { lang } = game.store.game(message.channelId) ?? {};
-    if (!lang) return;
+  if (turn.result === 'ok' && turn.count === TAIL_WINS - 1) {
     await message.channel.send({
-      content: `🏆 Không còn từ nào nối được **${turn.word}**, <@${message.author.id}> thắng!\nVán mới: ${prompt(lang, turn.next)}`,
+      content: `🔥 **${tail(turn.lang, turn.word).toUpperCase()}**: ${turn.count}/${TAIL_WINS}. One more word ending in this letter wins!`,
+    });
+  }
+  if (turn.result === 'win') {
+    const { lang } = turn;
+    const why = turn.byCount
+      ? `🏆 **${turn.word}** is the ${TAIL_WINS}th word ending in **${tail(lang, turn.word).toUpperCase()}**. <@${message.author.id}> wins!\nNew round: `
+      : `🏆 Không còn từ nào nối được **${turn.word}**, <@${message.author.id}> thắng!\nVán mới: `;
+    await message.channel.send({
+      content: why + prompt(lang, turn.next),
       allowedMentions: { parse: [] },
     });
   }

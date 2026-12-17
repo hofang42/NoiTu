@@ -1,7 +1,7 @@
-"""Vẽ emoji động cho bot vào assets/. Cần Pillow: python scripts/build-emoji.py"""
+"""Vẽ emoji động cho bot vào assets/. Cần Pillow và font Arial Bold: python scripts/build-emoji.py"""
 import math
 from pathlib import Path
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFont
 
 SIZE, SCALE, FRAMES = 128, 4, 24
 OUT = Path(__file__).resolve().parent.parent / "assets"
@@ -45,6 +45,13 @@ def frame(kind, i):
         stroke(d, [p(0.5, 0.38), p(0.5, 0.6)], 1, int(0.09 * s))
         stroke(d, [p(0.5, 0.755), p(0.5, 0.757)], 1, int(0.1 * s))
         angle = 12 * math.sin(4 * math.pi * t)
+    elif kind.isdigit():
+        color = (240, 178, 50, 255) if kind == "10" else (88, 101, 242, 255)
+        h = r * 0.98
+        d.rounded_rectangle([c - h, c - h, c + h, c + h], radius=0.2 * s, fill=color)
+        hop = 0.07 * s * abs(math.sin(2 * math.pi * min(t / 0.5, 1)))
+        font = ImageFont.truetype("arialbd.ttf", int((0.52 if kind == "10" else 0.68) * s * pop))
+        d.text((c, c - hop), kind, font=font, fill=WHITE, anchor="mm")
     else:
         color = (35, 165, 90, 255) if kind == "ok" else (237, 66, 69, 255)
         d.ellipse([c - r, c - r, c + r, c + r], fill=color)
@@ -62,7 +69,7 @@ def frame(kind, i):
 
 
 OUT.mkdir(exist_ok=True)
-for kind in ("ok", "bad", "unsure"):
+for kind in ("ok", "bad", "unsure", *map(str, range(1, 11))):
     frames = [frame(kind, i) for i in range(FRAMES)]
     durations = [50] * FRAMES
     if kind != "unsure":

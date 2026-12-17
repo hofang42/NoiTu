@@ -1,5 +1,5 @@
 import { DatabaseSync } from 'node:sqlite';
-import { key } from './text.js';
+import { key, tail } from './text.js';
 
 /** Từ đã dùng bị khoá cho tới khi kênh có thêm chừng này lượt đúng. */
 export const REUSE_AFTER = 50;
@@ -16,6 +16,8 @@ export class Store {
       CREATE TABLE IF NOT EXISTS used (
         channel_id TEXT NOT NULL, word TEXT NOT NULL, turn INTEGER NOT NULL DEFAULT 0,
         PRIMARY KEY (channel_id, word)) WITHOUT ROWID;
+      CREATE TABLE IF NOT EXISTS tails (
+        channel_id TEXT NOT NULL, tail TEXT NOT NULL, count INTEGER NOT NULL, PRIMARY KEY (channel_id, tail)) WITHOUT ROWID;
       CREATE TABLE IF NOT EXISTS scores (
         guild_id TEXT NOT NULL, lang TEXT NOT NULL, user_id TEXT NOT NULL, points INTEGER NOT NULL,
         PRIMARY KEY (guild_id, lang, user_id)) WITHOUT ROWID;
@@ -55,16 +57,28 @@ export class Store {
     this.#run('DELETE FROM used WHERE channel_id = ? AND turn <= ?', channelId, turn - REUSE_AFTER);
   }
 
+  /** Số từ trong ván này có cùng đuôi với `word`. */
+  tailCount(channelId, lang, word) {
+    return this.#get('SELECT count FROM tails WHERE channel_id = ? AND tail = ?', channelId, tail(lang, key(word)))?.count ?? 0;
+  }
+  #countTail(channelId, lang, word) {
+    this.#run(`INSERT INTO tails VALUES (?, ?, 1)
+      ON CONFLICT DO UPDATE SET count = count + 1`, channelId, tail(lang, key(word)));
+  }
+
   startRound(channelId, guildId, lang, word) {
     this.#transaction(() => {
       this.#run('INSERT OR REPLACE INTO games VALUES (?, ?, ?, ?, ?, NULL)', channelId, guildId, lang, crypto.randomUUID(), word);
       this.#markUsed(channelId, word);
+      this.#run('DELETE FROM tails WHERE channel_id = ?', channelId);
+      this.#countTail(channelId, lang, word);
     });
   }
   accept(game, word, userId) {
     this.#transaction(() => {
       this.#run('UPDATE games SET current = ?, last_user = ? WHERE channel_id = ?', word, userId, game.channel_id);
       this.#markUsed(game.channel_id, word);
+      this.#countTail(game.channel_id, game.lang, word);
       this.#run(`INSERT INTO scores VALUES (?, ?, ?, 1)
         ON CONFLICT DO UPDATE SET points = points + 1`, game.guild_id, game.lang, userId);
     });
@@ -73,6 +87,7 @@ export class Store {
     this.#transaction(() => {
       this.#run('DELETE FROM games WHERE channel_id = ?', channelId);
       this.#run('DELETE FROM used WHERE channel_id = ?', channelId);
+      this.#run('DELETE FROM tails WHERE channel_id = ?', channelId);
     });
   }
 
