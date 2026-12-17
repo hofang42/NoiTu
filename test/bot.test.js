@@ -49,9 +49,12 @@ test('chơi trọn một ván', async () => {
   await cmd(d, 'dung');
   assert.match(await cmd(d, 'tu'), /chưa có ván/);
 });
-test('lệnh quản lý cần quyền', async () => {
+test('ai cũng mở và dừng ván được, chỉ thêm từ mới cần quyền', async () => {
   const d = setup();
-  assert.match(await cmd(d, 'batdau', { ngonngu: 'vi' }, false), /cần quyền/);
+  assert.match(await cmd(d, 'batdau', { ngonngu: 'vi' }, false), /Bắt đầu/);
+  assert.match(await cmd(d, 'themtu', { tu: 'may đo' }, false), /cần quyền/);
+  assert.equal(d.store.isCustom('g', 'vi', 'may đo'), false);
+  assert.match(await cmd(d, 'dung', {}, false), /Đã dừng/);
   assert.equal(d.store.game('c'), undefined);
 });
 test('thêm từ rồi nối được ngay', async () => {

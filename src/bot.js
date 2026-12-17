@@ -23,7 +23,7 @@ const EXPLAIN = {
   },
 };
 
-const ADMIN = new Set(['batdau', 'dung', 'themtu']);
+const ADMIN = new Set(['themtu']);
 
 const langOption = (required) => (o) =>
   o.setName('ngonngu').setDescription('Ngôn ngữ').setRequired(required)
@@ -33,8 +33,8 @@ export const command = new SlashCommandBuilder()
   .setName('noitu')
   .setDescription('Trò chơi nối từ')
   .setContexts(InteractionContextType.Guild)
-  .addSubcommand((s) => s.setName('batdau').setDescription('Mở ván trong kênh này (cần quyền Quản lý kênh)').addStringOption(langOption(true)))
-  .addSubcommand((s) => s.setName('dung').setDescription('Dừng ván trong kênh này (cần quyền Quản lý kênh)'))
+  .addSubcommand((s) => s.setName('batdau').setDescription('Mở ván trong kênh này').addStringOption(langOption(true)))
+  .addSubcommand((s) => s.setName('dung').setDescription('Dừng ván trong kênh này'))
   .addSubcommand((s) => s.setName('tu').setDescription('Xem từ hiện tại'))
   .addSubcommand((s) => s.setName('bxh').setDescription('Bảng xếp hạng').addStringOption(langOption(false)))
   .addSubcommand((s) => s.setName('themtu').setDescription('Thêm từ còn thiếu (cần quyền Quản lý kênh)')

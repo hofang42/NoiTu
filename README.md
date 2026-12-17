@@ -23,8 +23,8 @@ npm start
 
 | Lệnh | Tác dụng |
 |---|---|
-| `/noitu batdau` | Mở ván, chọn ngôn ngữ (cần Quản lý kênh) |
-| `/noitu dung` | Dừng ván (cần Quản lý kênh) |
+| `/noitu batdau` | Mở ván, chọn ngôn ngữ |
+| `/noitu dung` | Dừng ván |
 | `/noitu themtu` | Thêm từ còn thiếu (cần Quản lý kênh) |
 | `/noitu tu` | Xem từ hiện tại |
 | `/noitu bxh` | Bảng xếp hạng |
