@@ -110,7 +110,7 @@ test('từ điển thật nạp được và có từ mở đầu', async () => 
   const store = new Store(':memory:');
   const dict = new Dictionary({ words: loadWords(), store, online: async () => false });
   for (const [lang, w] of [['vi', 'may rủi'], ['vi', 'học sinh'], ['en', 'apple']]) assert.equal(await dict.check('g', lang, w), true, w);
-  for (const lang of ['vi', 'en']) for (let i = 0; i < 50; i++) assert.ok(dict.hasNext('g', lang, dict.randomStart(lang), new Set()));
+  for (const lang of ['vi', 'en']) for (let i = 0; i < 50; i++) assert.ok(dict.hasNext('g', lang, dict.randomStart(lang), () => false));
 });
 test('20 người nhắn cùng lúc: chỉ người đầu tiên được tính', async () => {
   for (const text of ['may rủi', 'may đo']) {

@@ -30,7 +30,8 @@ export async function handleMessage(message, game) {
   if (message.author.bot || !message.inGuild()) return;
   const turn = await game.play({ channelId: message.channelId, userId: message.author.id, text: message.content });
   if (!turn) return;
-  await message.react(REACTION[turn.result]);
+  // Reaction lỗi (tin bị xoá, thiếu quyền) vẫn phải báo từ mới, vì ván đã đổi.
+  await message.react(REACTION[turn.result]).catch((e) => console.error('Không thả được reaction:', e.message));
   if (turn.result === 'win') {
     const { lang } = game.store.game(message.channelId) ?? {};
     if (!lang) return;

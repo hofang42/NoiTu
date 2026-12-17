@@ -34,8 +34,8 @@ export class Store {
   }
 
   game(channelId) { return this.#get('SELECT * FROM games WHERE channel_id = ?', channelId); }
-  usedWords(channelId) {
-    return new Set(this.#all('SELECT word FROM used WHERE channel_id = ?', channelId).map((r) => r.word));
+  isUsed(channelId, word) {
+    return !!this.#get('SELECT 1 FROM used WHERE channel_id = ? AND word = ?', channelId, key(word));
   }
 
   startRound(channelId, guildId, lang, word) {

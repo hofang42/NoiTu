@@ -48,11 +48,11 @@ export class Dictionary {
     return found;
   }
 
-  hasNext(guildId, lang, word, used) {
+  hasNext(guildId, lang, word, isUsed) {
     const t = tail(lang, key(word));
     return (
-      (this.langs[lang].index.get(t) ?? []).some((k) => !used.has(k)) ||
-      this.store.extraWords(guildId, lang).some((k) => head(lang, k) === t && !used.has(k))
+      (this.langs[lang].index.get(t) ?? []).some((k) => !isUsed(k)) ||
+      this.store.extraWords(guildId, lang).some((k) => head(lang, k) === t && !isUsed(k))
     );
   }
 

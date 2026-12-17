@@ -2,7 +2,7 @@ import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { Store } from './store.js';
 import { Dictionary, loadWords } from './dictionary.js';
-import { lookupOnline } from './online.js';
+import { createLookup } from './online.js';
 import { Game } from './game.js';
 import { createBot } from './bot.js';
 
@@ -15,7 +15,7 @@ if (!token) {
 const dbPath = process.env.DB_PATH || 'storage/noitu.db';
 mkdirSync(dirname(dbPath), { recursive: true });
 const store = new Store(dbPath);
-const dict = new Dictionary({ words: loadWords(), store, online: lookupOnline });
+const dict = new Dictionary({ words: loadWords(), store, online: createLookup() });
 const game = new Game({ store, dict });
 const client = createBot({ game, store, dict });
 

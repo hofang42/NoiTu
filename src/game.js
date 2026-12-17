@@ -44,8 +44,8 @@ export class Game {
     if (lang === 'en' && word.length < 3) return bad('short');
     if (game.last_user === userId) return bad('twice');
     if (head(lang, k) !== tail(lang, key(game.current))) return bad('link');
-    const used = this.store.usedWords(channelId);
-    if (used.has(k)) return bad('used');
+    const isUsed = (w) => this.store.isUsed(channelId, w);
+    if (isUsed(k)) return bad('used');
 
     const known = await this.dict.check(guildId, lang, word);
     // Ván có thể bị dừng hoặc mở lại trong lúc tra online.
@@ -54,7 +54,7 @@ export class Game {
     if (!known) return bad('unknown');
 
     this.store.accept(game, word, userId);
-    if (this.dict.hasNext(guildId, lang, word, used.add(k))) return { result: 'ok' };
+    if (this.dict.hasNext(guildId, lang, word, isUsed)) return { result: 'ok' };
     return { result: 'win', word, next: this.start(channelId, guildId, lang).word };
   }
 }

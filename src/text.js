@@ -18,5 +18,13 @@ export function key(word) {
     .join(' ');
 }
 
+/** Mọi cách bỏ dấu của từ, để tra ở nguồn chỉ có một kiểu viết. */
+export function spellings(word) {
+  return key(word).split(' ').reduce((words, s) => {
+    const old = s.normalize('NFD').replace(/(o(?=[ae])|(?<!q)u(?=y))([aey])([\u0300\u0301\u0303\u0309\u0323])$/, '$1$3$2').normalize('NFC');
+    return words.flatMap((w) => [...new Set([s, old])].map((x) => (w ? w + ' ' + x : x)));
+  }, ['']);
+}
+
 export const head = (lang, k) => (lang === 'vi' ? k.split(' ')[0] : k[0]);
 export const tail = (lang, k) => (lang === 'vi' ? k.split(' ').at(-1) : k.at(-1));

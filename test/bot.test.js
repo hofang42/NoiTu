@@ -61,3 +61,14 @@ test('thêm từ rồi nối được ngay', async () => {
   await cmd(d, 'themtu', { tu: 'May đo' });
   assert.deepEqual((await say(d, 'a', 'may đo')).reactions, ['✅']);
 });
+test('thả reaction lỗi vẫn báo người thắng và từ mới', async () => {
+  const d = setup();
+  await cmd(d, 'batdau', { ngonngu: 'vi' });
+  await say(d, 'a', 'may rủi');
+  const sent = [];
+  await handleMessage({
+    author: { id: 'b', bot: false }, inGuild: () => true, channelId: 'c', content: 'rủi ro',
+    react: async () => { throw new Error('Unknown Message'); }, channel: { send: async (m) => sent.push(m.content) },
+  }, d.game);
+  assert.match(sent[0], /Ván mới/);
+});
