@@ -23,10 +23,11 @@ async function cmd(deps, sub, opts = {}, admin = true) {
   return reply;
 }
 async function say(deps, user, content, bot = false) {
-  const out = { reactions: [], sent: [] };
+  const out = { reactions: [], sent: [], replies: [] };
   await handleMessage({
     author: { id: user, bot }, inGuild: () => true, channelId: 'c', content,
     react: async (e) => out.reactions.push(e), channel: { send: async (m) => out.sent.push(m.content) },
+    reply: async (m) => out.replies.push(m.content),
   }, deps.game);
   return out;
 }
@@ -37,9 +38,9 @@ test('định nghĩa lệnh hợp lệ', () => {
 test('chơi trọn một ván', async () => {
   const d = setup();
   assert.match(await cmd(d, 'batdau', { ngonngu: 'vi' }), /mẩy may/);
-  assert.deepEqual(await say(d, 'a', 'may ruir'), { reactions: ['❌'], sent: [] });
-  assert.deepEqual(await say(d, 'a', 'may rủi'), { reactions: ['✅'], sent: [] });
-  assert.deepEqual(await say(d, 'b', 'rủi ro', true), { reactions: [], sent: [] });
+  assert.deepEqual(await say(d, 'a', 'may ruir'), { reactions: ['❌'], sent: [], replies: ['Không tìm thấy **may ruir** trong từ điển.'] });
+  assert.deepEqual(await say(d, 'a', 'may rủi'), { reactions: ['✅'], sent: [], replies: [] });
+  assert.deepEqual(await say(d, 'b', 'rủi ro', true), { reactions: [], sent: [], replies: [] });
   const win = await say(d, 'b', 'rủi ro');
   assert.deepEqual(win.reactions, ['✅']);
   assert.match(win.sent[0], /<@b> thắng[\s\S]*mẩy may/);
@@ -71,4 +72,43 @@ test('thả reaction lỗi vẫn báo người thắng và từ mới', async ()
     react: async () => { throw new Error('Unknown Message'); }, channel: { send: async (m) => sent.push(m.content) },
   }, d.game);
   assert.match(sent[0], /Ván mới/);
+});
+test('thả emoji động theo kết quả, thắng dùng chung tick', async () => {
+  const d = setup();
+  await cmd(d, 'batdau', { ngonngu: 'vi' });
+  const seen = [];
+  for (const [id, content] of [['a', 'may xyz'], ['a', 'may rủi'], ['b', 'rủi ro']]) {
+    await handleMessage({
+      author: { id, bot: false }, inGuild: () => true, channelId: 'c', content,
+      react: async (e) => seen.push(e), channel: { send: async () => {} }, reply: async () => {},
+    }, d.game, { ok: '1', bad: '2', unsure: '3' });
+  }
+  assert.deepEqual(seen, ['2', '1', '1']);
+});
+test('sai thì trả lời đúng lý do, theo ngôn ngữ của kênh', async () => {
+  const d = setup();
+  d.store.startRound('c', 'g', 'vi', 'mẩy may');
+  d.store.accept(d.store.game('c'), 'may rủi', 'x');
+  d.store.accept(d.store.game('c'), 'rủi may', 'a');
+  assert.deepEqual((await say(d, 'b', 'may rủi')).replies,
+    ['Từ này đã được sử dụng trong 50 lượt gần đây. Bạn có thể dùng lại sau **49** lượt nữa.']);
+  assert.deepEqual((await say(d, 'b', 'rủi ro')).replies, ['Từ phải bắt đầu bằng **may**.']);
+  assert.match((await say(d, 'a', 'may rủi')).replies[0], /chờ người khác/);
+  d.store.startRound('c', 'g', 'en', 'apple');
+  assert.deepEqual((await say(d, 'b', 'dog')).replies, ['The word must start with **E**.']);
+  assert.match((await say(d, 'b', 'ex')).replies[0], /at least 3 letters/);
+  d.dict.online = async () => null;
+  const unsure = await say(d, 'b', 'elephant');
+  assert.deepEqual(unsure.reactions, ['⚠️']);
+  assert.match(unsure.replies[0], /try again later/);
+});
+test('emoji động lỗi thì thả emoji thường', async () => {
+  const d = setup();
+  await cmd(d, 'batdau', { ngonngu: 'vi' });
+  const seen = [];
+  await handleMessage({
+    author: { id: 'a', bot: false }, inGuild: () => true, channelId: 'c', content: 'may rủi',
+    react: async (e) => { seen.push(e); if (e.startsWith('<')) throw new Error('Unknown Emoji'); },
+  }, d.game, { ok: '<a:noitu_ok:1>', bad: 'x', unsure: 'x' });
+  assert.deepEqual(seen, ['<a:noitu_ok:1>', '✅']);
 });

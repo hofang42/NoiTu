@@ -3,6 +3,7 @@ ENV NODE_ENV=production
 WORKDIR /app
 COPY package*.json ./
 RUN npm ci --omit=dev
+COPY assets ./assets
 COPY data ./data
 COPY src ./src
 RUN mkdir storage && chown node:node storage

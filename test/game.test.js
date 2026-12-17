@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { Store } from '../src/store.js';
 import { Dictionary, loadWords } from '../src/dictionary.js';
 import { Game } from '../src/game.js';
@@ -28,16 +29,16 @@ test('nối đúng được tick, điểm +1', async () => {
 test('các trường hợp sai', async () => {
   const { game } = setup();
   game.start('c', 'g', 'vi');
-  assert.deepEqual(await play(game, 'a', 'rủi ro'), { result: 'bad', reason: 'link' });
-  assert.deepEqual(await play(game, 'a', 'may ruir'), { result: 'bad', reason: 'unknown' });
+  assert.partialDeepStrictEqual(await play(game, 'a', 'rủi ro'), { result: 'bad', reason: 'link' });
+  assert.partialDeepStrictEqual(await play(game, 'a', 'may ruir'), { result: 'bad', reason: 'unknown' });
   await play(game, 'a', 'may rủi');
-  assert.deepEqual(await play(game, 'a', 'rủi ro'), { result: 'bad', reason: 'twice' });
+  assert.partialDeepStrictEqual(await play(game, 'a', 'rủi ro'), { result: 'bad', reason: 'twice' });
 });
 test('từ đã dùng bị từ chối, kể cả khác cách bỏ dấu', async () => {
   const { game, store } = setup();
   store.startRound('c', 'g', 'vi', 'hoà bình');
   assert.equal((await play(game, 'a', 'bình hoà')).result, 'ok');
-  assert.deepEqual(await play(game, 'b', 'hòa bình'), { result: 'bad', reason: 'used' });
+  assert.partialDeepStrictEqual(await play(game, 'b', 'hòa bình'), { result: 'bad', reason: 'used' });
 });
 test('tin thường hoặc kênh không có ván thì bỏ qua', async () => {
   const { game } = setup();
@@ -45,20 +46,20 @@ test('tin thường hoặc kênh không có ván thì bỏ qua', async () => {
   game.start('c', 'g', 'vi');
   assert.equal(await play(game, 'a', 'chào cả nhà nhé'), null);
 });
-test('hết đường: thắng, ván mới, không giữ từ đã dùng', async () => {
+test('hết đường: thắng, ván mới, từ vừa dùng vẫn bị khoá', async () => {
   const { game, store } = setup();
   game.start('c', 'g', 'vi');
   await play(game, 'a', 'may rủi');
   const r = await play(game, 'b', 'rủi ro');
   assert.equal(r.result, 'win');
   assert.equal(r.next, 'mẩy may');
-  assert.equal((await play(game, 'b', 'may rủi')).result, 'ok');
-  assert.equal(store.top('g', 'vi')[0].points, 2);
+  assert.equal((await play(game, 'b', 'may rủi')).reason, 'used');
+  assert.equal(store.top('g', 'vi')[0].points, 1);
 });
 test('tiếng anh, tối thiểu 3 chữ', async () => {
   const { game } = setup(async () => true);
   game.start('c', 'g', 'en');
-  assert.deepEqual(await play(game, 'a', 'em'), { result: 'bad', reason: 'short' });
+  assert.partialDeepStrictEqual(await play(game, 'a', 'em'), { result: 'bad', reason: 'short' });
   assert.equal((await play(game, 'a', 'eagle')).result, 'ok');
 });
 test('tra online: nhớ kết quả, lỗi thì không nhớ', async () => {
@@ -101,7 +102,7 @@ test('khởi động lại vẫn giữ ván và điểm', async () => {
   a.store.close();
   const b = setup(undefined, p);
   assert.equal(b.store.game('c').current, 'may rủi');
-  assert.deepEqual(await play(b.game, 'a', 'rủi ro'), { result: 'bad', reason: 'twice' });
+  assert.partialDeepStrictEqual(await play(b.game, 'a', 'rủi ro'), { result: 'bad', reason: 'twice' });
   assert.equal(b.store.top('g', 'vi')[0].points, 1);
   b.store.close();
   rmSync(dir, { recursive: true });
@@ -123,4 +124,40 @@ test('20 người nhắn cùng lúc: chỉ người đầu tiên được tính'
     assert.ok(turns.slice(1).every((t) => t.result === 'bad'));
     assert.deepEqual(store.top('g', 'vi').map((r) => [r.user_id, r.points]), [['u0', 1]]);
   }
+});
+test('từ đã dùng mở khoá sau đúng 50 lượt, qua cả ván mới', () => {
+  const { store } = setup();
+  store.startRound('c', 'g', 'vi', 'mẩy may');
+  store.accept(store.game('c'), 'may rủi', 'a');
+  assert.equal(store.turnsToWait('c', 'may rủi'), 50);
+  for (let i = 1; i <= 49; i++) store.accept(store.game('c'), `từ ${i}`, 'a');
+  assert.equal(store.turnsToWait('c', 'may rủi'), 1);
+  assert.equal(store.turnsToWait('d', 'may rủi'), 0);
+  store.startRound('c', 'g', 'vi', 'hoà bình');
+  assert.equal(store.turnsToWait('c', 'may rủi'), 0);
+  store.accept(store.game('c'), 'may rủi', 'a');
+  assert.equal(store.turnsToWait('c', 'may rủi'), 50);
+});
+test('mở ván mới tránh từ vừa dùng', () => {
+  const { game, store, dict } = setup();
+  dict.langs.vi.starts = ['mẩy may', 'bình hoà'];
+  store.startRound('c', 'g', 'vi', 'mẩy may');
+  for (let i = 0; i < 5; i++) {
+    store.removeGame('c');
+    store.startRound('c', 'g', 'vi', 'mẩy may');
+    assert.equal(game.start('c', 'g', 'vi').word, 'bình hoà');
+  }
+});
+test('mở được database cũ chưa có cột turn', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'noitu-'));
+  const p = join(dir, 'old.db');
+  const old = new DatabaseSync(p);
+  old.exec("CREATE TABLE used (channel_id TEXT NOT NULL, word TEXT NOT NULL, PRIMARY KEY (channel_id, word)) WITHOUT ROWID; INSERT INTO used VALUES ('c', 'may rủi')");
+  old.close();
+  const store = new Store(p);
+  assert.equal(store.turnsToWait('c', 'may rủi'), 50);
+  store.startRound('c', 'g', 'vi', 'mẩy may');
+  assert.equal(store.turnsToWait('c', 'may rủi'), 49);
+  store.close();
+  rmSync(dir, { recursive: true });
 });

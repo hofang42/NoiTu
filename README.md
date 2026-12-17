@@ -1,6 +1,8 @@
 # Bot Discord nối từ (Việt + Anh)
 
-Nhắn từ vào kênh, bot thả ✅ nếu đúng, ❌ nếu sai. Mỗi kênh một ngôn ngữ, không giới hạn thời gian.
+Nhắn từ vào kênh, bot thả dấu tick xanh (động) nếu đúng, dấu X đỏ (động) nếu sai. Mỗi kênh một ngôn ngữ, không giới hạn thời gian. Khi sai, bot trả lời kèm lý do.
+
+Từ đã dùng bị khoá trong 50 lượt đúng tiếp theo của kênh (tính cả qua ván mới), sau đó dùng lại được. Hết từ nối được thì người vừa nối thắng.
 
 ## Cài đặt
 

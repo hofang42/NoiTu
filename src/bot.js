@@ -2,8 +2,27 @@ import {
   Client, Events, GatewayIntentBits, MessageFlags, PermissionFlagsBits, SlashCommandBuilder, InteractionContextType,
 } from 'discord.js';
 import { LANGS, parse, key, tail } from './text.js';
+import { FALLBACK, loadReactions } from './emoji.js';
+import { REUSE_AFTER } from './store.js';
 
-const REACTION = { ok: '✅', win: '✅', bad: '❌', unsure: '⚠️' };
+const EXPLAIN = {
+  vi: {
+    used: ({ wait }) => `Từ này đã được sử dụng trong ${REUSE_AFTER} lượt gần đây. Bạn có thể dùng lại sau **${wait}** lượt nữa.`,
+    unknown: ({ word }) => `Không tìm thấy **${word}** trong từ điển.`,
+    link: ({ need }) => `Từ phải bắt đầu bằng **${need}**.`,
+    twice: () => 'Bạn vừa nối rồi, chờ người khác nối tiếp nhé.',
+    unsure: ({ word }) => `Chưa tra được **${word}** vì từ điển online đang lỗi. Bạn gửi lại sau nhé.`,
+  },
+  en: {
+    used: ({ wait }) => `This word was used in the last ${REUSE_AFTER} turns. You can use it again in **${wait}** more ${wait === 1 ? 'turn' : 'turns'}.`,
+    unknown: ({ word }) => `**${word}** is not in the dictionary.`,
+    link: ({ need }) => `The word must start with **${need.toUpperCase()}**.`,
+    twice: () => 'You just played. Wait for someone else to go next.',
+    short: () => 'The word must have at least 3 letters.',
+    unsure: ({ word }) => `Could not look up **${word}** because the online dictionary is down. Please try again later.`,
+  },
+};
+
 const ADMIN = new Set(['batdau', 'dung', 'themtu']);
 
 const langOption = (required) => (o) =>
@@ -26,12 +45,21 @@ export const prompt = (lang, word) =>
     ? `**${word}** → nối bằng từ 2 tiếng bắt đầu bằng **${tail('vi', word)}**`
     : `**${word}** → next word starts with **${tail('en', word).toUpperCase()}**`;
 
-export async function handleMessage(message, game) {
+export async function handleMessage(message, game, reactions = FALLBACK) {
   if (message.author.bot || !message.inGuild()) return;
   const turn = await game.play({ channelId: message.channelId, userId: message.author.id, text: message.content });
   if (!turn) return;
   // Reaction lỗi (tin bị xoá, thiếu quyền) vẫn phải báo từ mới, vì ván đã đổi.
-  await message.react(REACTION[turn.result]).catch((e) => console.error('Không thả được reaction:', e.message));
+  const kind = turn.result === 'win' ? 'ok' : turn.result;
+  await message.react(reactions[kind]).catch((e) => {
+    if (reactions[kind] === FALLBACK[kind]) throw e;
+    return message.react(FALLBACK[kind]); // emoji động bị xoá thì dùng emoji thường
+  }).catch((e) => console.error('Không thả được reaction:', e.message));
+  const explain = EXPLAIN[turn.lang]?.[turn.reason ?? turn.result];
+  if (explain) {
+    await message.reply({ content: explain(turn), allowedMentions: { parse: [], repliedUser: false } })
+      .catch((e) => console.error('Không trả lời được:', e.message));
+  }
   if (turn.result === 'win') {
     const { lang } = game.store.game(message.channelId) ?? {};
     if (!lang) return;
@@ -89,6 +117,7 @@ export function createBot(deps) {
   const client = new Client({
     intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent],
   });
+  let reactions = FALLBACK;
   client.once(Events.ClientReady, async (c) => {
     console.log(`Đã đăng nhập: ${c.user.tag}`);
     try {
@@ -96,8 +125,13 @@ export function createBot(deps) {
     } catch (e) {
       console.error('Không đăng ký được lệnh:', e);
     }
+    try {
+      reactions = await loadReactions(c.application.emojis);
+    } catch (e) {
+      console.error('Không lấy được emoji động, dùng emoji thường:', e.message);
+    }
   });
-  client.on(Events.MessageCreate, (m) => handleMessage(m, deps.game).catch((e) => console.error('Lỗi xử lý tin nhắn:', e)));
+  client.on(Events.MessageCreate, (m) => handleMessage(m, deps.game, reactions).catch((e) => console.error('Lỗi xử lý tin nhắn:', e)));
   client.on(Events.InteractionCreate, (i) => handleCommand(i, deps).catch((e) => console.error('Lỗi xử lý lệnh:', e)));
   client.on(Events.Error, (e) => console.error('Lỗi kết nối:', e));
   return client;
