@@ -168,8 +168,9 @@ test('tiếng anh: chữ cuối xuất hiện lần thứ 10 thì thắng, ván 
     const r = await play(game, `u${i}`, `e${'x'.repeat(i)}e`);
     assert.partialDeepStrictEqual(r, { result: 'ok', count: i });
   }
-  // sai thì không tăng, số vẫn là của chữ đang chờ nối
-  assert.partialDeepStrictEqual(await play(game, 'z', 'dog'), { result: 'bad', reason: 'link', count: 9 });
+  // sai thì không tăng
+  assert.partialDeepStrictEqual(await play(game, 'z', 'dog'), { result: 'bad', reason: 'link' });
+  assert.equal(store.tailCount('c', 'en', 'apple'), 9);
   assert.partialDeepStrictEqual(await play(game, 'z', 'eagle'), { result: 'win', byCount: true, count: 10 });
   assert.equal(store.tailCount('c', 'en', store.game('c').current), 1);
   store.removeGame('c');

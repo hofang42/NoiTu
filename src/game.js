@@ -51,9 +51,7 @@ export class Game {
     if (!word) return null;
 
     const k = key(word);
-    // Chỉ kênh tiếng Anh có bộ đếm. Khi sai, số là của chữ đang chờ nối.
-    const count = (w) => (lang === 'en' ? this.store.tailCount(channelId, lang, w) : undefined);
-    const bad = (reason, detail) => ({ result: 'bad', reason, lang, word, count: count(game.current), ...detail });
+    const bad = (reason, detail) => ({ result: 'bad', reason, lang, word, ...detail });
     if (lang === 'en' && word.length < EN_MIN_LETTERS) return bad('short');
     if (game.last_user === userId) return bad('twice');
     if (head(lang, k) !== tail(lang, key(game.current))) return bad('link', { need: tail(lang, game.current) });
@@ -67,7 +65,8 @@ export class Game {
     if (!known) return bad('unknown');
 
     this.store.accept(game, word, userId);
-    const reached = count(word);
+    // Chỉ kênh tiếng Anh có bộ đếm.
+    const reached = lang === 'en' ? this.store.tailCount(channelId, lang, word) : undefined;
     const byCount = reached >= TAIL_WINS;
     if (!byCount && this.dict.hasNext(guildId, lang, word, this.#isUsed(channelId))) return { result: 'ok', lang, word, count: reached };
     return { result: 'win', lang, word, count: reached, byCount, next: this.start(channelId, guildId, lang).word };

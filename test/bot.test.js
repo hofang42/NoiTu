@@ -136,13 +136,13 @@ test('danh sách quá dài thì rút gọn cho vừa một tin', async () => {
   const hidden = Number(reply.match(/và (\d+) từ nữa$/)[1]);
   assert.equal(reply.split('\n')[1].split(', ').length + hidden, 500);
 });
-test('kênh tiếng anh thả số sau tick hoặc X, đủ 10 thì báo thắng', async () => {
+test('kênh tiếng anh thả số sau tick, sai thì không thả số, đủ 10 thì báo thắng', async () => {
   const d = setup();
   d.dict.online = async () => true;
   d.dict.add('g', 'en', 'earth'); // để ván không hết từ sớm
   d.store.startRound('c', 'g', 'en', 'apple');
   assert.deepEqual((await say(d, 'a', 'eagle')).reactions, ['✅', '2️⃣']);
-  assert.deepEqual((await say(d, 'b', 'dog')).reactions, ['❌', '2️⃣']);
+  assert.deepEqual((await say(d, 'b', 'dog')).reactions, ['❌']);
   for (let i = 3; i <= 8; i++) await say(d, `u${i}`, `e${'x'.repeat(i)}e`);
   const ninth = await say(d, 'y', 'eye');
   assert.deepEqual(ninth.reactions, ['✅', '9️⃣']);
