@@ -1,0 +1,47 @@
+# Bot Discord nối từ (Việt + Anh)
+
+Nhắn từ vào kênh, bot thả ✅ nếu đúng, ❌ nếu sai. Mỗi kênh một ngôn ngữ, không giới hạn thời gian.
+
+## Cài đặt
+
+1. Vào https://discord.com/developers/applications → **New Application** → mục **Bot**:
+   - bấm **Reset Token** rồi chép token (không chia sẻ cho ai);
+   - bật **Message Content Intent** (bắt buộc, nếu không bot không đọc được tin nhắn).
+2. Mục **OAuth2 → URL Generator**: chọn scope `bot`, `applications.commands`; chọn quyền View Channels, Send Messages, Add Reactions, Read Message History. Mở link được tạo để mời bot vào server.
+3. Cần Node.js 24 trở lên. Chép `.env.example` thành `.env`, điền token, rồi chạy:
+
+```
+npm install
+npm start
+```
+
+4. Trong Discord: `/noitu batdau` ở kênh muốn chơi (một kênh cho tiếng Việt, một kênh cho tiếng Anh).
+
+## Lệnh
+
+| Lệnh | Tác dụng |
+|---|---|
+| `/noitu batdau` | Mở ván, chọn ngôn ngữ (cần Quản lý kênh) |
+| `/noitu dung` | Dừng ván (cần Quản lý kênh) |
+| `/noitu themtu` | Thêm từ còn thiếu (cần Quản lý kênh) |
+| `/noitu tu` | Xem từ hiện tại |
+| `/noitu bxh` | Bảng xếp hạng |
+
+⚠️ nghĩa là chưa tra được từ vì nguồn online đang lỗi, hãy gửi lại sau.
+
+## Chạy 24/7
+
+Bot chỉ chấm khi đang chạy. Có thể để trên VPS bằng Docker:
+
+```
+docker build -t noitu .
+docker run -d --name noitu --restart unless-stopped --env-file .env -v noitu-data:/app/storage noitu
+```
+
+Mỗi token chỉ nên chạy một bản bot cùng lúc.
+
+## Nguồn từ điển
+
+- `data/vi.txt`: lọc từ [undertheseanlp/dictionary](https://github.com/undertheseanlp/dictionary) (GPL-3.0), gộp từ Hồ Ngọc Đức, tudientv và Wiktionary. Tạo lại bằng `npm run build-dict`.
+- Tiếng Anh: [an-array-of-english-words](https://www.npmjs.com/package/an-array-of-english-words) (MIT).
+- Tra online khi thiếu từ: Wiktionary (Việt, Anh), dictionaryapi.dev. Chỉ từ đang cần tra được gửi đi, không kèm thông tin người chơi.
