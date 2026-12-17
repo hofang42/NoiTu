@@ -33,7 +33,7 @@ async function say(deps, user, content, bot = false) {
 }
 
 test('định nghĩa lệnh hợp lệ', () => {
-  assert.deepEqual(command.toJSON().options.map((o) => o.name), ['batdau', 'dung', 'tu', 'bxh', 'themtu']);
+  assert.deepEqual(command.toJSON().options.map((o) => o.name), ['batdau', 'dung', 'tu', 'bxh', 'themtu', 'xoatu', 'dsthem']);
 });
 test('chơi trọn một ván', async () => {
   const d = setup();
@@ -114,4 +114,25 @@ test('emoji động lỗi thì thả emoji thường', async () => {
     react: async (e) => { seen.push(e); if (e.startsWith('<')) throw new Error('Unknown Emoji'); },
   }, d.game, { ok: '<a:noitu_ok:1>', bad: 'x', unsure: 'x' });
   assert.deepEqual(seen, ['<a:noitu_ok:1>', '✅']);
+});
+test('xem và xoá từ đã thêm', async () => {
+  const d = setup();
+  assert.match(await cmd(d, 'dsthem', {}, false), /chưa thêm/);
+  await cmd(d, 'batdau', { ngonngu: 'vi' });
+  for (const tu of ['may đo', 'hoà nhã']) await cmd(d, 'themtu', { tu });
+  assert.match(await cmd(d, 'dsthem', {}, false), /\(2\)\*\*\nhoà nhã, may đo$/);
+  assert.match(await cmd(d, 'xoatu', { tu: 'may đo' }, false), /cần quyền/);
+  assert.match(await cmd(d, 'xoatu', { tu: 'may đo', ngonngu: 'en' }), /không có trong danh sách/);
+  assert.match(await cmd(d, 'xoatu', { tu: ' May  đo ' }), /Đã xoá \*\*may đo/);
+  assert.match(await cmd(d, 'xoatu', { tu: 'hòa nhã' }), /Đã xoá/);
+  assert.match(await cmd(d, 'xoatu', { tu: 'may rủi' }), /không có trong danh sách/);
+  assert.deepEqual((await say(d, 'a', 'may đo')).reactions, ['❌']);
+});
+test('danh sách quá dài thì rút gọn cho vừa một tin', async () => {
+  const d = setup();
+  for (let i = 0; i < 500; i++) d.dict.add('g', 'vi', `từ số${i}`);
+  const reply = await cmd(d, 'dsthem');
+  assert.ok(reply.length <= 2000);
+  const hidden = Number(reply.match(/và (\d+) từ nữa$/)[1]);
+  assert.equal(reply.split('\n')[1].split(', ').length + hidden, 500);
 });

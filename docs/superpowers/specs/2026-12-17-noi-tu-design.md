@@ -17,7 +17,7 @@
 3. Online: vi = vi.wiktionary, en.wiktionary; en = dictionaryapi.dev, en.wiktionary. Từ có thì nhớ mãi, từ không có thì nhớ 7 ngày, lỗi thì không nhớ.
 
 ## Lệnh
-`/noitu themtu` (cần Quản lý kênh), `/noitu batdau|dung|tu|bxh` (ai cũng dùng được). Mỗi từ đúng 1 điểm, tính theo server và ngôn ngữ.
+`/noitu themtu|xoatu` (cần Quản lý kênh), `/noitu batdau|dung|tu|bxh|dsthem` (ai cũng dùng được). Mỗi từ đúng 1 điểm, tính theo server và ngôn ngữ.
 
 ## Cách làm đã cân nhắc
 - Chỉ từ điển có sẵn: nhanh nhưng thiếu từ (ví dụ "con mèo").

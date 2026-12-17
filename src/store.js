@@ -81,6 +81,14 @@ export class Store {
   }
 
   addCustom(guildId, lang, word) { this.#run('INSERT OR IGNORE INTO custom VALUES (?, ?, ?)', guildId, lang, key(word)); }
+  /** true nếu từ có trong danh sách server tự thêm và đã được xoá. */
+  removeCustom(guildId, lang, word) {
+    return this.#run('DELETE FROM custom WHERE guild_id = ? AND lang = ? AND word = ?', guildId, lang, key(word)).changes > 0;
+  }
+  customWords(guildId, lang) {
+    return this.#all('SELECT word FROM custom WHERE guild_id = ? AND lang = ?', guildId, lang)
+      .map((r) => r.word).sort((a, b) => a.localeCompare(b, 'vi'));
+  }
   /** Từ server tự thêm và từ từng tìm thấy online. */
   extraWords(guildId, lang) {
     return this.#all(`SELECT word FROM custom WHERE guild_id = ? AND lang = ?

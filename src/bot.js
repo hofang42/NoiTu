@@ -23,7 +23,7 @@ const EXPLAIN = {
   },
 };
 
-const ADMIN = new Set(['themtu']);
+const ADMIN = new Set(['themtu', 'xoatu']);
 
 const langOption = (required) => (o) =>
   o.setName('ngonngu').setDescription('Ngôn ngữ').setRequired(required)
@@ -38,7 +38,23 @@ export const command = new SlashCommandBuilder()
   .addSubcommand((s) => s.setName('tu').setDescription('Xem từ hiện tại'))
   .addSubcommand((s) => s.setName('bxh').setDescription('Bảng xếp hạng').addStringOption(langOption(false)))
   .addSubcommand((s) => s.setName('themtu').setDescription('Thêm từ còn thiếu (cần quyền Quản lý kênh)')
-    .addStringOption((o) => o.setName('tu').setDescription('Từ cần thêm').setRequired(true).setMaxLength(60)));
+    .addStringOption((o) => o.setName('tu').setDescription('Từ cần thêm').setRequired(true).setMaxLength(60)))
+  .addSubcommand((s) => s.setName('xoatu').setDescription('Xoá từ đã thêm bằng themtu (cần quyền Quản lý kênh)')
+    .addStringOption((o) => o.setName('tu').setDescription('Từ cần xoá').setRequired(true).setMaxLength(60))
+    .addStringOption(langOption(false)))
+  .addSubcommand((s) => s.setName('dsthem').setDescription('Xem các từ server đã thêm').addStringOption(langOption(false)));
+
+const LIST_LIMIT = 1800; // Discord giới hạn 2000 ký tự mỗi tin
+
+function joinWords(words) {
+  let text = '';
+  for (const [i, w] of words.entries()) {
+    const next = text ? `${text}, ${w}` : w;
+    if (next.length > LIST_LIMIT) return `${text}… và ${words.length - i} từ nữa`;
+    text = next;
+  }
+  return text;
+}
 
 export const prompt = (lang, word) =>
   lang === 'vi'
@@ -81,8 +97,24 @@ export async function handleCommand(interaction, { game, store, dict }) {
   }
   const current = store.game(channelId);
 
+  const chosenLang = () => options.getString('ngonngu') ?? current?.lang ?? 'vi';
+
+  if (sub === 'xoatu') {
+    const lang = chosenLang();
+    const word = key(options.getString('tu').trim().replace(/\s+/g, ' '));
+    return store.removeCustom(guildId, lang, word)
+      ? interaction.reply({ content: `🗑️ Đã xoá **${word}** khỏi từ ${LANGS[lang]} server tự thêm.`, allowedMentions: { parse: [] } })
+      : whisper(`Từ này không có trong danh sách ${LANGS[lang]} server tự thêm. Xem danh sách bằng \`/noitu dsthem\`.`);
+  }
+  if (sub === 'dsthem') {
+    const lang = chosenLang();
+    const words = store.customWords(guildId, lang);
+    return whisper(words.length
+      ? `📖 **Từ ${LANGS[lang]} server đã thêm (${words.length})**\n${joinWords(words)}`
+      : `Server chưa thêm từ ${LANGS[lang]} nào.`);
+  }
   if (sub === 'bxh') {
-    const lang = options.getString('ngonngu') ?? current?.lang ?? 'vi';
+    const lang = chosenLang();
     const rows = store.top(guildId, lang);
     const list = rows.map((r, i) => `${i + 1}. <@${r.user_id}>: ${r.points} điểm`).join('\n');
     return interaction.reply({

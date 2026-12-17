@@ -26,6 +26,8 @@ npm start
 | `/noitu batdau` | Mở ván, chọn ngôn ngữ |
 | `/noitu dung` | Dừng ván |
 | `/noitu themtu` | Thêm từ còn thiếu (cần Quản lý kênh) |
+| `/noitu xoatu` | Xoá từ đã thêm bằng `themtu` (cần Quản lý kênh) |
+| `/noitu dsthem` | Xem các từ server đã thêm |
 | `/noitu tu` | Xem từ hiện tại |
 | `/noitu bxh` | Bảng xếp hạng |
 
