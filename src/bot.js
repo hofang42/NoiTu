@@ -2,7 +2,9 @@ import {
   Client, Events, GatewayIntentBits, MessageFlags, PermissionFlagsBits, SlashCommandBuilder, InteractionContextType,
 } from 'discord.js';
 import { EN_MIN_LETTERS, LANGS, parse, key, tail } from './text.js';
-import { FALLBACK, loadReactions } from './emoji.js';
+import { FALLBACK, loadAnimals, loadReactions } from './emoji.js';
+import { BUTTON_PREFIX, MODAL_PREFIX, BauCua, betModal, betReply } from './baucua.js';
+import { formatCoins } from './economy.js';
 import { REUSE_AFTER } from './store.js';
 import { TAIL_WINS } from './game.js';
 
@@ -44,6 +46,53 @@ export const command = new SlashCommandBuilder()
     .addStringOption((o) => o.setName('tu').setDescription('Từ cần xoá').setRequired(true).setMaxLength(60))
     .addStringOption(langOption(false)))
   .addSubcommand((s) => s.setName('dsthem').setDescription('Xem các từ server đã thêm').addStringOption(langOption(false)));
+
+export const economyCommands = [
+  new SlashCommandBuilder().setName('baucua').setDescription('Mở ván bầu cua tôm cá trong kênh này')
+    .setContexts(InteractionContextType.Guild),
+  new SlashCommandBuilder().setName('vi').setDescription('Xem số xu của bạn').setContexts(InteractionContextType.Guild),
+  new SlashCommandBuilder().setName('bxhxu').setDescription('Ai nhiều xu nhất server').setContexts(InteractionContextType.Guild),
+];
+
+/** Lệnh /baucua, /vi, /bxhxu, nút chọn con vật và ô nhập số xu. */
+export async function handleEconomy(interaction, { store, baucua }) {
+  if (!interaction.inGuild()) return;
+  const { channelId, guildId, user } = interaction;
+  const whisper = (content) => interaction.reply({ content, flags: MessageFlags.Ephemeral });
+
+  if (interaction.isChatInputCommand()) {
+    if (interaction.commandName === 'vi') {
+      return whisper(`Bạn đang có **${formatCoins(store.coins(guildId, user.id))}** 🪙. Nối từ đúng để kiếm thêm, gõ \`/baucua\` để cược.`);
+    }
+    if (interaction.commandName === 'bxhxu') {
+      const list = store.richest(guildId).map((r, i) => `${i + 1}. <@${r.user_id}>: ${formatCoins(r.coins)} 🪙`).join('\n');
+      return interaction.reply({ content: `💰 **Bảng xếp hạng xu**\n${list || 'Chưa có ai.'}`, allowedMentions: { parse: [] } });
+    }
+    if (interaction.commandName === 'baucua') {
+      // Bảng là câu trả lời của lệnh, nên bot không cần quyền gửi tin để mở ván.
+      const opened = await baucua.open(channelId, guildId, {
+        post: async (_, board) => (await interaction.reply({ ...board, withResponse: true })).resource.message.id,
+        edit: (board) => interaction.editReply(board),
+        followUp: (result) => interaction.followUp(result),
+      });
+      if (!opened) return whisper('Kênh này đang có ván bầu cua. Bấm nút trên bảng để cược.');
+    }
+    return;
+  }
+  if (interaction.isButton() && interaction.customId.startsWith(BUTTON_PREFIX)) {
+    const animal = interaction.customId.slice(BUTTON_PREFIX.length);
+    const round = store.bcRound(channelId);
+    if (!round || round.message_id !== interaction.message.id || round.ends_at <= baucua.now()) {
+      return whisper(betReply(animal, { error: 'closed' }));
+    }
+    return interaction.showModal(betModal(animal, interaction.message.id, store.coins(guildId, user.id)));
+  }
+  if (interaction.isModalSubmit() && interaction.customId.startsWith(MODAL_PREFIX)) {
+    const [animal, messageId] = interaction.customId.slice(MODAL_PREFIX.length).split(':');
+    const text = interaction.fields.getTextInputValue('amount');
+    return whisper(betReply(animal, baucua.bet({ channelId, messageId, userId: user.id, animal, text })));
+  }
+}
 
 const LIST_LIMIT = 1800; // Discord giới hạn 2000 ký tự mỗi tin
 
@@ -162,10 +211,18 @@ export function createBot(deps) {
     intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent],
   });
   let reactions = FALLBACK;
+  let animals = {};
+  const channel = (id) => client.channels.fetch(id);
+  const baucua = new BauCua({
+    store: deps.store,
+    emoji: (id) => animals[id] ?? null,
+    post: async (id, msg) => (await (await channel(id)).send(msg)).id,
+    edit: async (id, messageId, msg) => { await (await channel(id)).messages.edit(messageId, msg); },
+  });
   client.once(Events.ClientReady, async (c) => {
     console.log(`Đã đăng nhập: ${c.user.tag}`);
     try {
-      await c.application.commands.set([command]);
+      await c.application.commands.set([command, ...economyCommands]);
     } catch (e) {
       console.error('Không đăng ký được lệnh:', e);
     }
@@ -174,9 +231,16 @@ export function createBot(deps) {
     } catch (e) {
       console.error('Không lấy được emoji động, dùng emoji thường:', e.message);
     }
+    try {
+      animals = await loadAnimals(c.application.emojis);
+    } catch (e) {
+      console.error('Không lấy được emoji con vật, dùng emoji thường:', e.message);
+    }
+    baucua.resume(); // ván bầu cua còn dở lúc bot tắt
   });
   client.on(Events.MessageCreate, (m) => handleMessage(m, deps.game, reactions).catch((e) => console.error('Lỗi xử lý tin nhắn:', e)));
-  client.on(Events.InteractionCreate, (i) => handleCommand(i, deps).catch((e) => console.error('Lỗi xử lý lệnh:', e)));
+  client.on(Events.InteractionCreate, (i) => Promise.all([handleCommand(i, deps), handleEconomy(i, { ...deps, baucua })])
+    .catch((e) => console.error('Lỗi xử lý lệnh:', e)));
   client.on(Events.Error, (e) => console.error('Lỗi kết nối:', e));
   return client;
 }

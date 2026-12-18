@@ -163,3 +163,75 @@ test('dừng ván ngay sau khi thắng thì không báo ván mới', async () =>
   }, d.game);
   assert.match(sent[0], /<@b> thắng!$/);
 });
+
+// --- bầu cua
+import { economyCommands, handleEconomy } from '../src/bot.js';
+import { BauCua } from '../src/baucua.js';
+
+function economy() {
+  const store = new Store(':memory:');
+  const clock = { t: 1_000_000 };
+  const timers = [];
+  const posts = [];
+  const baucua = new BauCua({ store, post: async (c, m) => { posts.push(m); return 'r1'; }, edit: async () => {},
+    roll: () => 4, now: () => clock.t, setTimer: (fn) => timers.push(fn), clearTimer: () => {} });
+  return { store, baucua, clock, timers, posts };
+}
+function interaction(kind, extra) {
+  const out = { replies: [] };
+  const i = {
+    inGuild: () => true, channelId: 'c', guildId: 'g', user: { id: 'a' },
+    isChatInputCommand: () => kind === 'command', isButton: () => kind === 'button', isModalSubmit: () => kind === 'modal',
+    reply: async (r) => { out.replies.push(r); return { resource: { message: { id: 'b1' } } }; },
+    editReply: async (r) => { out.edited = r; },
+    followUp: async (r) => { out.followUps = [...(out.followUps ?? []), r]; },
+    showModal: async (m) => { out.modal = m; },
+    ...extra,
+  };
+  return { i, out };
+}
+const run = async (d, kind, extra) => { const { i, out } = interaction(kind, extra); await handleEconomy(i, d); return out; };
+
+test('lệnh bầu cua hợp lệ', () => {
+  assert.deepEqual(economyCommands.map((c) => c.toJSON().name), ['baucua', 'vi', 'bxhxu']);
+});
+test('mở ván, bấm nút, nhập xu, hết giờ trả thưởng', async () => {
+  const d = economy();
+  const { i: openI, out: open } = interaction('command', { commandName: 'baucua' });
+  await handleEconomy(openI, d);
+  assert.equal(open.replies[0].components.length, 2);
+  assert.equal(d.store.bcRound('c').message_id, 'b1');
+  assert.match((await run(d, 'command', { commandName: 'baucua' })).replies[0].content, /đang có ván/);
+
+  const click = await run(d, 'button', { customId: 'bc:cua', message: { id: 'b1' } });
+  assert.equal(click.modal.data.custom_id, 'bcbet:cua:b1');
+  assert.match(click.modal.data.title, /Cua/);
+  const bet = await run(d, 'modal', { customId: 'bcbet:cua:b1', fields: { getTextInputValue: () => '2k' } });
+  assert.match(bet.replies[0].content, /Đã cược \*\*2\.000\*\*/);
+  assert.ok(bet.replies[0].flags); // chỉ người cược thấy
+
+  // nút của bảng cũ
+  assert.match((await run(d, 'button', { customId: 'bc:cua', message: { id: 'old' } })).replies[0].content, /đã kết thúc/);
+  assert.match((await run(d, 'command', { commandName: 'vi' })).replies[0].content, /8\.000/);
+
+  d.timers[0]();
+  await new Promise((r) => setImmediate(r));
+  // kết quả đi qua chính lệnh /baucua, không cần quyền gửi tin trong kênh
+  assert.ok(open.edited.components[0].components.every((b) => b.data.disabled));
+  assert.match(open.followUps[0].embeds[0].data.description, /thắng 6\.000/);
+  assert.equal(d.posts.length, 0);
+  // roll luôn ra con thứ 5 (cua) ×3: 2000 × 4
+  assert.equal(d.store.coins('g', 'a'), 8000 + 8000);
+  assert.match((await run(d, 'button', { customId: 'bc:cua', message: { id: 'b1' } })).replies[0].content, /đã kết thúc/);
+  const top = (await run(d, 'command', { commandName: 'bxhxu' })).replies[0];
+  assert.match(top.content, /1\. <@a>: 16\.000/);
+  assert.deepEqual(top.allowedMentions, { parse: [] });
+});
+test('hết giờ mà timer chưa chạy thì nút không mở ô nhập', async () => {
+  const d = economy();
+  await run(d, 'command', { commandName: 'baucua' });
+  d.clock.t += 30_000;
+  const click = await run(d, 'button', { customId: 'bc:tom', message: { id: 'b1' } });
+  assert.equal(click.modal, undefined);
+  assert.match(click.replies[0].content, /đã kết thúc/);
+});

@@ -35,6 +35,20 @@ npm start
 
 ⚠️ nghĩa là chưa tra được từ vì nguồn online đang lỗi, hãy gửi lại sau.
 
+## Bầu cua tôm cá và xu
+
+Mỗi người có một ví xu riêng ở mỗi server, lần đầu được phát **10.000 xu**. Nối từ đúng được **+100 xu**, thắng ván nối từ được thêm **+2.000 xu**. Xu chỉ để chơi trong bot, không mua bán hay đổi ra tiền thật.
+
+| Lệnh | Tác dụng |
+|---|---|
+| `/baucua` | Mở ván bầu cua 30 giây trong kênh. Bấm nút con vật, nhập số xu (100 đến 250.000, gõ được `1000`, `1.000` hoặc `1k`) |
+| `/vi` | Xem số xu của mình |
+| `/bxhxu` | Top 10 nhiều xu nhất server |
+
+Hết giờ bot lắc 3 con. Mỗi con trúng trả 1 lần tiền cược kèm hoàn lại tiền gốc (cược 1.000 vào cua, ra 2 cua thì nhận 3.000); không trúng thì mất tiền cược. Bot tắt giữa ván thì chạy lại sẽ lắc và trả thưởng tiếp, không mất xu.
+
+Hình con vật vẽ bằng `python scripts/build-animals.py` (cần Pillow), bot tự tải lên làm emoji của ứng dụng.
+
 ## Chạy 24/7
 
 Bot chỉ chấm khi đang chạy. Có thể để trên VPS bằng Docker:

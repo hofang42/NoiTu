@@ -1,4 +1,5 @@
 import { EN_MIN_LETTERS, parse, key, head, tail } from './text.js';
+import { WIN_COINS } from './economy.js';
 
 const START_TRIES = 50;
 /** Tiếng Anh gần như không bao giờ hết từ, nên chữ cuối nào xuất hiện đủ số lần này thì thắng. */
@@ -69,6 +70,7 @@ export class Game {
     const reached = lang === 'en' ? this.store.tailCount(channelId, lang, word) : undefined;
     const byCount = reached >= TAIL_WINS;
     if (!byCount && this.dict.hasNext(guildId, lang, word, this.#isUsed(channelId))) return { result: 'ok', lang, word, count: reached };
+    this.store.addCoins(guildId, userId, WIN_COINS);
     return { result: 'win', lang, word, count: reached, byCount, next: this.start(channelId, guildId, lang).word };
   }
 }

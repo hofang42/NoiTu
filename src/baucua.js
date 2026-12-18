@@ -1,0 +1,140 @@
+import { randomInt } from 'node:crypto';
+import {
+  ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, ModalBuilder, TextInputBuilder, TextInputStyle,
+} from 'discord.js';
+import { ANIMAL, ANIMALS, BET_MAX, BET_MIN, ROUND_MS, formatCoins, parseAmount, payout } from './economy.js';
+
+export const BUTTON_PREFIX = 'bc:';
+export const MODAL_PREFIX = 'bcbet:';
+const COIN = '🪙';
+
+/** Ván bầu cua mỗi kênh. Việc gửi/sửa tin nhắn được truyền vào để test không cần Discord. */
+export class BauCua {
+  #timers = new Map();
+  /** Cách khoá bảng và đăng kết quả qua chính lệnh /baucua, để bot không cần quyền gửi tin trong kênh. */
+  #via = new Map();
+
+  constructor({ store, post, edit, emoji = () => null, roll = () => randomInt(ANIMALS.length), now = Date.now,
+    setTimer = setTimeout, clearTimer = clearTimeout }) {
+    Object.assign(this, { store, post, edit, emoji, roll, now, setTimer, clearTimer });
+  }
+
+  icon(id) { return this.emoji(id) ?? ANIMAL[id].fallback; }
+
+  /**
+   * Mở ván. Trả về false nếu kênh đang có ván.
+   * `via` (tuỳ chọn): { post(channelId, board) → messageId, edit(board), followUp(result) } thay cho kênh.
+   */
+  async open(channelId, guildId, via = {}) {
+    const post = via.post ?? this.post;
+    const endsAt = this.now() + ROUND_MS;
+    if (!this.store.bcOpen(channelId, guildId, endsAt)) return false;
+    try {
+      const messageId = await post(channelId, this.board(endsAt));
+      this.store.bcSetMessage(channelId, messageId);
+      if (via.edit && via.followUp) this.#via.set(channelId, via);
+    } catch (e) {
+      // Không đăng được bảng thì chưa ai cược được, huỷ ván.
+      this.store.bcSettle(channelId, () => 0);
+      throw e;
+    }
+    this.#schedule(channelId, endsAt);
+    return true;
+  }
+
+  /** Lên lịch lại các ván còn dở khi bot khởi động. */
+  resume() {
+    for (const r of this.store.bcRounds()) this.#schedule(r.channel_id, r.ends_at);
+  }
+
+  bet({ channelId, messageId, userId, animal, text }) {
+    if (!ANIMAL[animal]) return { error: 'closed' };
+    const amount = parseAmount(text);
+    if (amount === null) return { error: 'format' };
+    return this.store.bcBet({ channelId, messageId, userId, animal, amount, now: this.now() });
+  }
+
+  #schedule(channelId, endsAt) {
+    this.clearTimer(this.#timers.get(channelId));
+    this.#timers.set(channelId, this.setTimer(() => {
+      this.#timers.delete(channelId);
+      this.settle(channelId).catch((e) => console.error('Lỗi kết thúc ván bầu cua:', e));
+    }, Math.max(0, endsAt - this.now())));
+  }
+
+  /** Lắc, trả thưởng, khoá bảng và đăng kết quả. Trả thưởng trước khi gửi tin, nên lỗi mạng không làm mất xu. */
+  async settle(channelId) {
+    const dice = [this.roll(), this.roll(), this.roll()].map((i) => ANIMALS[i].id);
+    const hits = (animal) => dice.filter((d) => d === animal).length;
+    const done = this.store.bcSettle(channelId, (b) => payout(b.amount, hits(b.animal)));
+    if (!done) return null;
+    const { round, bets } = done;
+    const via = this.#via.get(channelId);
+    this.#via.delete(channelId);
+    // Bot tắt ngay lúc mở ván, bảng chưa kịp đăng: không ai cược được, huỷ lặng lẽ.
+    if (!round.message_id && !bets.length) return { dice, bets };
+    if (round.message_id) {
+      const board = this.board(round.ends_at, true);
+      await (via ? via.edit(board) : this.edit(channelId, round.message_id, board))
+        .catch((e) => console.error('Không khoá được bảng bầu cua:', e.message));
+    }
+    const result = this.result(dice, bets);
+    await (via ? via.followUp(result).catch(() => this.post(channelId, result)) : this.post(channelId, result));
+    return { dice, bets };
+  }
+
+  board(endsAt, closed = false) {
+    const embed = new EmbedBuilder()
+      .setColor(closed ? 0x4f545c : 0x3498db)
+      .setTitle('Bầu Cua Tôm Cá 🔥🔥🔥')
+      .setDescription(closed
+        ? 'Ván đã kết thúc. Gõ `/baucua` để mở ván mới.'
+        : [
+          `Chọn **bầu, cua, tôm, cá, gà** hoặc **nai** rồi nhập số xu muốn cược (${formatCoins(BET_MIN)} đến ${formatCoins(BET_MAX)} ${COIN}).`,
+          'Cược được nhiều con. Mỗi con trúng trả 1 lần tiền cược, kèm hoàn lại tiền gốc.',
+          `⏳ Lắc <t:${Math.ceil(endsAt / 1000)}:R>.`,
+        ].join('\n'));
+    const button = (a) => {
+      const b = new ButtonBuilder().setCustomId(BUTTON_PREFIX + a.id).setLabel(a.name)
+        .setStyle(ButtonStyle.Primary).setDisabled(closed);
+      const e = this.emoji(a.id);
+      return e ? b.setEmoji(e) : b.setEmoji({ name: a.fallback });
+    };
+    const rows = [ANIMALS.slice(0, 3), ANIMALS.slice(3)].map((group) => new ActionRowBuilder().addComponents(group.map(button)));
+    return { embeds: [embed], components: rows, allowedMentions: { parse: [] } };
+  }
+
+  result(dice, bets) {
+    const lines = bets.map((b) => {
+      const name = `**${ANIMAL[b.animal].name.toLowerCase()} ${formatCoins(b.amount)}** ${COIN}`;
+      return b.prize
+        ? `<@${b.user_id}> đã cược ${name} và **thắng ${formatCoins(b.prize - b.amount)}** ${COIN}`
+        : `<@${b.user_id}> đã cược ${name} và **thua ${formatCoins(b.amount)}** ${COIN}`;
+    });
+    const embed = new EmbedBuilder().setColor(0xf1c40f).setTitle('Tổng kết')
+      .setDescription(lines.join('\n') || 'Ván này không có ai cược.');
+    return { content: dice.map((d) => this.icon(d)).join(' '), embeds: [embed], allowedMentions: { parse: [] } };
+  }
+}
+
+export function betModal(animal, messageId, coins) {
+  const input = new TextInputBuilder().setCustomId('amount').setStyle(TextInputStyle.Short).setRequired(true)
+    .setLabel(`Số xu cược (bạn đang có ${formatCoins(coins)})`.slice(0, 45))
+    .setPlaceholder(`${formatCoins(BET_MIN)} đến ${formatCoins(BET_MAX)}, ví dụ 1000 hoặc 1k`).setMaxLength(12);
+  return new ModalBuilder().setCustomId(`${MODAL_PREFIX}${animal}:${messageId}`)
+    .setTitle(`Cược vào ${ANIMAL[animal].name}`)
+    .addComponents(new ActionRowBuilder().addComponents(input));
+}
+
+export function betReply(animal, r) {
+  const name = ANIMAL[animal]?.name ?? '';
+  switch (r.error) {
+    case undefined: return `Đã cược **${formatCoins(r.total)}** ${COIN} vào **${name}**. Còn lại ${formatCoins(r.coins)} ${COIN}.`;
+    case 'closed': return 'Ván này đã kết thúc. Gõ `/baucua` để mở ván mới.';
+    case 'format': return 'Số xu không hợp lệ. Nhập số như 1000, 1.000 hoặc 1k.';
+    case 'range': return `Mỗi lần cược từ ${formatCoins(BET_MIN)} đến ${formatCoins(BET_MAX)} ${COIN}.`;
+    case 'max': return `Mỗi con cược tối đa ${formatCoins(BET_MAX)} ${COIN}. Bạn đã cược ${formatCoins(r.total)} vào ${name}.`;
+    case 'poor': return `Bạn chỉ còn ${formatCoins(r.coins)} ${COIN}. Chơi nối từ để kiếm thêm nhé.`;
+  }
+  return 'Không cược được.';
+}

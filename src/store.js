@@ -1,5 +1,6 @@
 import { DatabaseSync } from 'node:sqlite';
 import { key, tail } from './text.js';
+import { BET_MAX, BET_MIN, START_COINS, WORD_COINS } from './economy.js';
 
 /** Từ đã dùng bị khoá cho tới khi kênh có thêm chừng này lượt đúng. */
 export const REUSE_AFTER = 50;
@@ -18,6 +19,13 @@ export class Store {
         PRIMARY KEY (channel_id, word)) WITHOUT ROWID;
       CREATE TABLE IF NOT EXISTS tails (
         channel_id TEXT NOT NULL, tail TEXT NOT NULL, count INTEGER NOT NULL, PRIMARY KEY (channel_id, tail)) WITHOUT ROWID;
+      CREATE TABLE IF NOT EXISTS wallets (
+        guild_id TEXT NOT NULL, user_id TEXT NOT NULL, coins INTEGER NOT NULL, PRIMARY KEY (guild_id, user_id)) WITHOUT ROWID;
+      CREATE TABLE IF NOT EXISTS bc_rounds (
+        channel_id TEXT PRIMARY KEY, guild_id TEXT NOT NULL, message_id TEXT, ends_at INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS bc_bets (
+        channel_id TEXT NOT NULL, user_id TEXT NOT NULL, animal TEXT NOT NULL, amount INTEGER NOT NULL,
+        PRIMARY KEY (channel_id, user_id, animal));
       CREATE TABLE IF NOT EXISTS scores (
         guild_id TEXT NOT NULL, lang TEXT NOT NULL, user_id TEXT NOT NULL, points INTEGER NOT NULL,
         PRIMARY KEY (guild_id, lang, user_id)) WITHOUT ROWID;
@@ -81,6 +89,7 @@ export class Store {
       this.#countTail(game.channel_id, game.lang, word);
       this.#run(`INSERT INTO scores VALUES (?, ?, ?, 1)
         ON CONFLICT DO UPDATE SET points = points + 1`, game.guild_id, game.lang, userId);
+      this.#add(game.guild_id, userId, WORD_COINS);
     });
   }
   removeGame(channelId) {
@@ -89,6 +98,63 @@ export class Store {
       this.#run('DELETE FROM used WHERE channel_id = ?', channelId);
       this.#run('DELETE FROM tails WHERE channel_id = ?', channelId);
     });
+  }
+
+  // --- Ví xu: ví chưa có thì coi như đang có START_COINS.
+  #add(guildId, userId, delta) {
+    this.#run(`INSERT INTO wallets VALUES (?, ?, ?)
+      ON CONFLICT DO UPDATE SET coins = coins + excluded.coins - ?`, guildId, userId, START_COINS + delta, START_COINS);
+  }
+  coins(guildId, userId) {
+    return this.#get('SELECT coins FROM wallets WHERE guild_id = ? AND user_id = ?', guildId, userId)?.coins ?? START_COINS;
+  }
+  addCoins(guildId, userId, delta) { this.#add(guildId, userId, delta); }
+  richest(guildId, limit = 10) {
+    return this.#all('SELECT user_id, coins FROM wallets WHERE guild_id = ? ORDER BY coins DESC, user_id LIMIT ?', guildId, limit);
+  }
+
+  // --- Bầu cua
+  bcRound(channelId) { return this.#get('SELECT * FROM bc_rounds WHERE channel_id = ?', channelId); }
+  bcRounds() { return this.#all('SELECT * FROM bc_rounds'); }
+  /** false nếu kênh đang có ván. */
+  bcOpen(channelId, guildId, endsAt) {
+    return this.#run('INSERT OR IGNORE INTO bc_rounds VALUES (?, ?, NULL, ?)', channelId, guildId, endsAt).changes > 0;
+  }
+  bcSetMessage(channelId, messageId) {
+    this.#run('UPDATE bc_rounds SET message_id = ? WHERE channel_id = ?', messageId, channelId);
+  }
+  bcBets(channelId) { return this.#all('SELECT user_id, animal, amount FROM bc_bets WHERE channel_id = ? ORDER BY rowid', channelId); }
+  /**
+   * Trừ xu và ghi cược trong một giao dịch.
+   * Trả về { total, coins } nếu nhận, hoặc { error: 'closed' | 'range' | 'max' | 'poor', coins }.
+   */
+  bcBet({ channelId, messageId, userId, animal, amount, now }) {
+    const round = this.bcRound(channelId);
+    if (!round || round.ends_at <= now || (messageId && round.message_id !== messageId)) return { error: 'closed' };
+    const coins = this.coins(round.guild_id, userId);
+    if (!Number.isInteger(amount) || amount < BET_MIN || amount > BET_MAX) return { error: 'range', coins };
+    const before = this.#get('SELECT amount FROM bc_bets WHERE channel_id = ? AND user_id = ? AND animal = ?',
+      channelId, userId, animal)?.amount ?? 0;
+    if (before + amount > BET_MAX) return { error: 'max', coins, total: before };
+    if (amount > coins) return { error: 'poor', coins };
+    this.#transaction(() => {
+      this.#add(round.guild_id, userId, -amount);
+      this.#run(`INSERT INTO bc_bets VALUES (?, ?, ?, ?)
+        ON CONFLICT DO UPDATE SET amount = amount + excluded.amount`, channelId, userId, animal, amount);
+    });
+    return { total: before + amount, coins: coins - amount };
+  }
+  /** Trả thưởng và xoá ván trong một giao dịch. `prize(bet)` là số xu trả về cho cược đó. Trả về null nếu ván không còn. */
+  bcSettle(channelId, prize) {
+    const round = this.bcRound(channelId);
+    if (!round) return null;
+    const bets = this.bcBets(channelId).map((b) => ({ ...b, prize: prize(b) }));
+    this.#transaction(() => {
+      for (const b of bets) if (b.prize) this.#add(round.guild_id, b.user_id, b.prize);
+      this.#run('DELETE FROM bc_bets WHERE channel_id = ?', channelId);
+      this.#run('DELETE FROM bc_rounds WHERE channel_id = ?', channelId);
+    });
+    return { round, bets };
   }
 
   top(guildId, lang, limit = 10) {

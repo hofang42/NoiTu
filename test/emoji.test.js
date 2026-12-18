@@ -23,3 +23,14 @@ test('tải lên lỗi thì dùng emoji thường', async () => {
   const reactions = await loadReactions({ fetch: async () => [], create: async () => { throw new Error('x'); } });
   assert.deepEqual(reactions, FALLBACK);
 });
+test('emoji con vật bầu cua đều có file', async () => {
+  const { ANIMAL_FALLBACK, loadAnimals } = await import('../src/emoji.js');
+  const created = [];
+  const animals = await loadAnimals({ fetch: async () => [], create: async ({ name, attachment }) => {
+    assert.ok(existsSync(attachment), attachment);
+    created.push(name);
+    return emoji(name);
+  } });
+  assert.deepEqual(created, Object.keys(ANIMAL_FALLBACK).map((k) => `baucua_${k}`));
+  assert.equal(animals.cua, '<a:baucua_cua:1>');
+});
