@@ -42,10 +42,13 @@ Mỗi người có một ví xu riêng ở mỗi server, lần đầu được p
 | Lệnh | Tác dụng |
 |---|---|
 | `/baucua` | Mở ván bầu cua 30 giây trong kênh. Bấm nút con vật, nhập số xu (100 đến 250.000, gõ được `1000`, `1.000` hoặc `1k`) |
-| `/vi` | Xem số xu của mình |
+| `/vi` | Xem số xu của mình và hạn mức cho/nhận còn lại hôm nay |
 | `/bxhxu` | Top 10 nhiều xu nhất server |
+| `/choxu` | Cho người khác xu, ví dụ `/choxu nguoi:@ban so:5k` |
 
 Hết giờ bot xóc dĩa vài giây rồi lật lần lượt từng con, con cuối kèm tổng kết thắng thua. Mỗi con trúng trả 1 lần tiền cược kèm hoàn lại tiền gốc (cược 1.000 vào cua, ra 2 cua thì nhận 3.000); không trúng thì mất tiền cược. Bot tắt giữa ván thì chạy lại sẽ lắc và trả thưởng tiếp, không mất xu.
+
+Mỗi ngày mỗi người **cho tối đa 100.000 xu** và **nhận tối đa 100.000 xu** (tính lại lúc 0 giờ giờ Việt Nam), để không gom xu từ acc phụ về một acc. Mỗi lần cho ít nhất 100 xu, không mất phí.
 
 Hình con vật vẽ bằng `python scripts/build-animals.py` (cần Pillow), bot tự tải lên làm emoji của ứng dụng.
 

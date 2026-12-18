@@ -4,6 +4,12 @@ export const WIN_COINS = 2_000;
 export const BET_MIN = 100;
 export const BET_MAX = 250_000;
 export const ROUND_MS = 30_000;
+/** Cho xu: tối thiểu mỗi lần, và tổng mỗi người được cho / được nhận trong một ngày. */
+export const GIFT_MIN = 100;
+export const GIFT_DAILY = 100_000;
+
+/** Ngày theo giờ Việt Nam (UTC+7), dạng "2026-12-18"; hạn mức cho xu tính lại lúc 0 giờ. */
+export const vnDay = (now) => new Date(now + 7 * 3600_000).toISOString().slice(0, 10);
 
 /** Thứ tự giống bảng của Neko: Nai, Bầu, Gà / Cá, Cua, Tôm. */
 export const ANIMALS = [

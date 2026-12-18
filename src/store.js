@@ -1,6 +1,6 @@
 import { DatabaseSync } from 'node:sqlite';
 import { key, tail } from './text.js';
-import { BET_MAX, BET_MIN, START_COINS, WORD_COINS } from './economy.js';
+import { BET_MAX, BET_MIN, GIFT_DAILY, GIFT_MIN, START_COINS, WORD_COINS, vnDay } from './economy.js';
 
 /** Từ đã dùng bị khoá cho tới khi kênh có thêm chừng này lượt đúng. */
 export const REUSE_AFTER = 50;
@@ -26,6 +26,11 @@ export class Store {
       CREATE TABLE IF NOT EXISTS bc_bets (
         channel_id TEXT NOT NULL, user_id TEXT NOT NULL, animal TEXT NOT NULL, amount INTEGER NOT NULL,
         PRIMARY KEY (channel_id, user_id, animal));
+      CREATE TABLE IF NOT EXISTS gifts (
+        guild_id TEXT NOT NULL, from_id TEXT NOT NULL, to_id TEXT NOT NULL, amount INTEGER NOT NULL,
+        day TEXT NOT NULL, at INTEGER NOT NULL);
+      CREATE INDEX IF NOT EXISTS gifts_from ON gifts (guild_id, from_id, day);
+      CREATE INDEX IF NOT EXISTS gifts_to ON gifts (guild_id, to_id, day);
       CREATE TABLE IF NOT EXISTS scores (
         guild_id TEXT NOT NULL, lang TEXT NOT NULL, user_id TEXT NOT NULL, points INTEGER NOT NULL,
         PRIMARY KEY (guild_id, lang, user_id)) WITHOUT ROWID;
@@ -111,6 +116,37 @@ export class Store {
   addCoins(guildId, userId, delta) { this.#add(guildId, userId, delta); }
   richest(guildId, limit = 10) {
     return this.#all('SELECT user_id, coins FROM wallets WHERE guild_id = ? ORDER BY coins DESC, user_id LIMIT ?', guildId, limit);
+  }
+
+  // --- Cho xu, có hạn mức theo ngày giờ Việt Nam
+  giftedToday(guildId, userId, now) {
+    const day = vnDay(now);
+    const sum = (sql) => this.#get(`SELECT COALESCE(SUM(amount), 0) AS n FROM gifts WHERE guild_id = ? AND ${sql} AND day = ?`,
+      guildId, userId, day).n;
+    return { sent: sum('from_id = ?'), received: sum('to_id = ?') };
+  }
+  /**
+   * Chuyển xu. Lỗi: self, range, poor {coins}, sendCap {left}, recvCap {left}.
+   * Thành công: { coins (người cho còn), toCoins, sentLeft (hôm nay còn cho được) }.
+   */
+  gift({ guildId, from, to, amount, now }) {
+    if (from === to) return { error: 'self' };
+    if (!Number.isInteger(amount) || amount < GIFT_MIN) return { error: 'range' };
+    let result;
+    this.#transaction(() => {
+      const coins = this.coins(guildId, from);
+      const sendLeft = GIFT_DAILY - this.giftedToday(guildId, from, now).sent;
+      const recvLeft = GIFT_DAILY - this.giftedToday(guildId, to, now).received;
+      if (amount > sendLeft) result = { error: 'sendCap', left: sendLeft };
+      else if (amount > recvLeft) result = { error: 'recvCap', left: recvLeft };
+      else if (amount > coins) result = { error: 'poor', coins };
+      if (result) return;
+      this.#add(guildId, from, -amount);
+      this.#add(guildId, to, amount);
+      this.#run('INSERT INTO gifts VALUES (?, ?, ?, ?, ?, ?)', guildId, from, to, amount, vnDay(now), now);
+      result = { coins: coins - amount, toCoins: this.coins(guildId, to), sentLeft: sendLeft - amount };
+    });
+    return result;
   }
 
   // --- Bầu cua

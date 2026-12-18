@@ -4,7 +4,7 @@ import {
 import { EN_MIN_LETTERS, LANGS, parse, key, tail } from './text.js';
 import { FALLBACK, loadAnimals, loadReactions } from './emoji.js';
 import { BUTTON_PREFIX, MODAL_PREFIX, BauCua, betModal, betReply } from './baucua.js';
-import { formatCoins } from './economy.js';
+import { GIFT_DAILY, GIFT_MIN, formatCoins, parseAmount } from './economy.js';
 import { REUSE_AFTER } from './store.js';
 import { TAIL_WINS } from './game.js';
 
@@ -52,7 +52,23 @@ export const economyCommands = [
     .setContexts(InteractionContextType.Guild),
   new SlashCommandBuilder().setName('vi').setDescription('Xem số xu của bạn').setContexts(InteractionContextType.Guild),
   new SlashCommandBuilder().setName('bxhxu').setDescription('Ai nhiều xu nhất server').setContexts(InteractionContextType.Guild),
+  new SlashCommandBuilder().setName('choxu').setDescription(`Cho người khác xu (mỗi ngày tối đa ${formatCoins(GIFT_DAILY)})`)
+    .setContexts(InteractionContextType.Guild)
+    .addUserOption((o) => o.setName('nguoi').setDescription('Người nhận').setRequired(true))
+    .addStringOption((o) => o.setName('so').setDescription('Số xu, ví dụ 5000, 5.000 hoặc 5k').setRequired(true).setMaxLength(12)),
 ];
+
+const COIN = '🪙';
+function giftReply(r, to) {
+  switch (r.error) {
+    case 'self': return 'Không cho chính mình xu được.';
+    case 'range': return `Mỗi lần cho ít nhất ${formatCoins(GIFT_MIN)} ${COIN}.`;
+    case 'poor': return `Bạn chỉ còn ${formatCoins(r.coins)} ${COIN}.`;
+    case 'sendCap': return `Mỗi ngày cho tối đa ${formatCoins(GIFT_DAILY)} ${COIN}. Hôm nay bạn còn cho được ${formatCoins(r.left)} ${COIN}.`;
+    case 'recvCap': return `Mỗi ngày nhận tối đa ${formatCoins(GIFT_DAILY)} ${COIN}. Hôm nay <@${to}> còn nhận được ${formatCoins(r.left)} ${COIN}.`;
+  }
+  return 'Không cho được.';
+}
 
 /** Lệnh /baucua, /vi, /bxhxu, nút chọn con vật và ô nhập số xu. */
 export async function handleEconomy(interaction, { store, baucua }) {
@@ -62,7 +78,20 @@ export async function handleEconomy(interaction, { store, baucua }) {
 
   if (interaction.isChatInputCommand()) {
     if (interaction.commandName === 'vi') {
-      return whisper(`Bạn đang có **${formatCoins(store.coins(guildId, user.id))}** 🪙. Nối từ đúng để kiếm thêm, gõ \`/baucua\` để cược.`);
+      const { sent, received } = store.giftedToday(guildId, user.id, baucua.now());
+      return whisper([
+        `Bạn đang có **${formatCoins(store.coins(guildId, user.id))}** ${COIN}. Nối từ đúng để kiếm thêm, gõ \`/baucua\` để cược.`,
+        `Hôm nay còn cho được **${formatCoins(GIFT_DAILY - sent)}** và nhận được **${formatCoins(GIFT_DAILY - received)}** ${COIN}.`,
+      ].join('\n'));
+    }
+    if (interaction.commandName === 'choxu') {
+      const to = interaction.options.getUser('nguoi', true);
+      if (to.bot) return whisper('Không cho bot xu được.');
+      const amount = parseAmount(interaction.options.getString('so', true));
+      if (amount === null) return whisper('Số xu không hợp lệ. Nhập số như 5000, 5.000 hoặc 5k.');
+      const r = store.gift({ guildId, from: user.id, to: to.id, amount, now: baucua.now() });
+      if (r.error) return interaction.reply({ content: giftReply(r, to.id), flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
+      return interaction.reply({ content: `<@${user.id}> đã cho <@${to.id}> **${formatCoins(amount)}** ${COIN}.`, allowedMentions: { parse: [] } });
     }
     if (interaction.commandName === 'bxhxu') {
       const list = store.richest(guildId).map((r, i) => `${i + 1}. <@${r.user_id}>: ${formatCoins(r.coins)} 🪙`).join('\n');
