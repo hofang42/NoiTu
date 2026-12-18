@@ -219,7 +219,7 @@ test('mở ván, bấm nút, nhập xu, hết giờ trả thưởng', async () =
   await new Promise((r) => setImmediate(r));
   // kết quả đi qua chính lệnh /baucua, không cần quyền gửi tin trong kênh
   assert.ok(open.edited.components[0].components.every((b) => b.data.disabled));
-  assert.match(open.followUps[0].content, /Đang xóc dĩa/);
+  assert.match(open.followUps[0].embeds[0].data.description, /Đang xóc dĩa/);
   assert.equal(open.followEdits.length, 3);
   assert.ok(open.followEdits.every(([id]) => id === 'f1'));
   assert.match(open.followEdits.at(-1)[1].embeds[0].data.description, /thắng 6\.000/);

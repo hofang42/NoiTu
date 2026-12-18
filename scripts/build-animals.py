@@ -160,12 +160,15 @@ def xoc(d, t):
     bar(d, [(0.17, 0.76), (0.83, 0.76)])
 
 
-DRAW = {"nai": nai, "bau": bau, "ga": ga, "ca": ca, "cua": cua, "tom": tom, "xoc": xoc}
+DRAW = {"nai": nai, "bau": bau, "ga": ga, "ca": ca, "cua": cua, "tom": tom, "xoc1": xoc, "xoc2": xoc, "xoc3": xoc}
 MOTION = {  # (góc lắc, nhún lên xuống, lắc ngang)
     "nai": (8, 0.02, 0), "bau": (10, 0, 0), "ga": (6, 0.04, 0),
-    "ca": (5, 0.02, 0.03), "cua": (0, 0.01, 0.05), "tom": (6, 0.03, 0), "xoc": (7, 0.03, 0.04),
+    "ca": (5, 0.02, 0.03), "cua": (0, 0.01, 0.05), "tom": (6, 0.03, 0),
+    # 3 bát xóc mỗi bát một kiểu, để đặt cạnh nhau không lắc đều tăm tắp
+    "xoc1": (8, 0.03, 0.04), "xoc2": (5, 0.05, 0.02), "xoc3": (10, 0.02, 0.05),
 }
-SPEED = {"xoc": 4}  # xóc nhanh hơn con vật
+SPEED = {"xoc1": 4, "xoc2": 3, "xoc3": 5}  # số lần lắc mỗi vòng GIF, xóc nhanh hơn con vật
+PHASE = {"xoc2": 0.3, "xoc3": 0.6}
 
 
 def frame(kind, i):
@@ -173,10 +176,10 @@ def frame(kind, i):
     img = Image.new("RGBA", (S, S))
     DRAW[kind](ImageDraw.Draw(img), t)
     angle, hop, side = MOTION[kind]
-    k = SPEED.get(kind, 1)
-    wave = math.sin(2 * math.pi * t * k)
+    k, p = SPEED.get(kind, 1), PHASE.get(kind, 0)
+    wave = math.sin(2 * math.pi * (t * k + p))
     img = img.rotate(angle * wave, Image.BICUBIC, center=(S / 2, S * 0.9),
-                     translate=(side * S * wave, -hop * S * abs(math.sin(2 * math.pi * t * k))))
+                     translate=(side * S * wave, -hop * S * abs(math.sin(2 * math.pi * (t * k + p)))))
     img = img.resize((SIZE, SIZE), Image.LANCZOS)
     # GIF chỉ có trong suốt hoặc đặc, nên cắt viền ở 50%.
     img.putalpha(img.getchannel("A").point(lambda a: 255 if a > 127 else 0))

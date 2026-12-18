@@ -33,5 +33,5 @@ test('emoji con vật bầu cua đều có file', async () => {
   } });
   assert.deepEqual(created, Object.keys(ANIMAL_FALLBACK).map((k) => `baucua_${k}`));
   assert.equal(animals.cua, '<a:baucua_cua:1>');
-  assert.equal(animals.xoc, '<a:baucua_xoc:1>');
+  assert.equal(animals.xoc3, '<a:baucua_xoc3:1>');
 });

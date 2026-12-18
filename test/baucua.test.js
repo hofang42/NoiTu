@@ -80,11 +80,11 @@ test('mỗi kênh chỉ một ván, hết giờ thì lắc và trả thưởng',
   assert.equal(edits[0][0], 'm1');
   assert.ok(edits[0][1].components.every((row) => row.components.every((b) => b.data.disabled)));
   // xóc dĩa rồi lật từng con trên cùng một tin
-  assert.match(posts[1].content, /Đang xóc dĩa/);
-  assert.deepEqual(posts[1].embeds, []);
+  assert.equal(posts[1].content, '🎲 🎲 🎲'); // 3 bát đang xóc
+  assert.match(posts[1].embeds[0].data.description, /Đang xóc dĩa/);
   assert.deepEqual(edits.slice(1).map(([id]) => id), ['m2', 'm2', 'm2']);
-  assert.deepEqual(edits.slice(1).map(([, m]) => m.content), ['🦀 ❔ ❔', '🦀 🦌 ❔', '🦀 🦌 🍐']);
-  assert.deepEqual(edits.slice(1, 3).map(([, m]) => m.embeds.length), [0, 0]); // chưa lộ tổng kết
+  assert.deepEqual(edits.slice(1).map(([, m]) => m.content), ['🦀 🎲 🎲', '🦀 🦌 🎲', '🦀 🦌 🍐']);
+  assert.ok(edits.slice(1, 3).every(([, m]) => !m.embeds[0].data.title)); // chưa lộ tổng kết
   assert.deepEqual(sleeps, [SHAKE_MS, REVEAL_MS, REVEAL_MS]);
   const result = edits.at(-1)[1];
   const text = result.embeds[0].data.description;
@@ -134,6 +134,13 @@ test('không ai cược thì báo, không lỗi', async () => {
   await bc.open('c', 'g');
   await bc.settle('c');
   assert.match(edits.at(-1)[1].embeds[0].data.description, /không có ai cược/);
+});
+
+test('mỗi ô có bát xóc riêng, lật ô nào ra con của ô đó', () => {
+  const emoji = (id) => `<a:baucua_${id}:1>`;
+  const bc = new BauCua({ store: new Store(':memory:'), post: async () => {}, edit: async () => {}, emoji });
+  assert.equal(bc.result(['cua', 'ga', 'ca'], [], 0).content, '<a:baucua_xoc1:1> <a:baucua_xoc2:1> <a:baucua_xoc3:1>');
+  assert.equal(bc.result(['cua', 'ga', 'ca'], [], 2).content, '<a:baucua_cua:1> <a:baucua_ga:1> <a:baucua_xoc3:1>');
 });
 
 test('không sửa được tin đang xóc thì vẫn đăng tổng kết', async () => {

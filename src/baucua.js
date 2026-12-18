@@ -10,7 +10,6 @@ const COIN = '🪙';
 /** Thời gian xóc dĩa trước khi lật con đầu, và giữa hai lần lật. */
 export const SHAKE_MS = 3_000;
 export const REVEAL_MS = 1_500;
-const HIDDEN = '❔';
 
 /** Ván bầu cua mỗi kênh. Việc gửi/sửa tin nhắn được truyền vào để test không cần Discord. */
 export class BauCua {
@@ -24,6 +23,9 @@ export class BauCua {
   }
 
   icon(id) { return this.emoji(id) ?? ANIMAL[id].fallback; }
+
+  /** Bát đang xóc ở ô thứ `i` (0..2), mỗi ô một nhịp lắc riêng. */
+  bowl(i) { return this.emoji(`xoc${i + 1}`) ?? '🎲'; }
 
   /**
    * Mở ván. Trả về false nếu kênh đang có ván.
@@ -138,12 +140,17 @@ export class BauCua {
     return { embeds: [embed], components: rows, allowedMentions: { parse: [] } };
   }
 
-  /** Tin kết quả khi đã lật `shown` con: 0 là đang xóc, đủ 3 con thì kèm tổng kết. */
+  /**
+   * Tin kết quả khi đã lật `shown` con: ô chưa lật là bát đang xóc, đủ 3 con thì kèm tổng kết.
+   * Dòng trên chỉ có emoji để Discord hiện cỡ lớn; chữ để trong khung bên dưới.
+   */
   result(dice, bets, shown = dice.length) {
     const quiet = { allowedMentions: { parse: [] } };
-    if (!shown) return { content: `${this.emoji('xoc') ?? '🎲'} **Đang xóc dĩa...**`, embeds: [], ...quiet };
-    const content = dice.map((d, i) => (i < shown ? this.icon(d) : HIDDEN)).join(' ');
-    if (shown < dice.length) return { content, embeds: [], ...quiet };
+    const content = dice.map((d, i) => (i < shown ? this.icon(d) : this.bowl(i))).join(' ');
+    if (shown < dice.length) {
+      const status = new EmbedBuilder().setColor(0xc0392b).setDescription(shown ? `Mở bát thứ ${shown}...` : 'Đang xóc dĩa...');
+      return { content, embeds: [status], ...quiet };
+    }
     const lines = bets.map((b) => {
       const name = `**${ANIMAL[b.animal].name.toLowerCase()} ${formatCoins(b.amount)}** ${COIN}`;
       return b.prize
