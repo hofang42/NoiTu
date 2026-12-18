@@ -1,4 +1,4 @@
-"""Vẽ 6 con vật bầu cua dạng emoji động vào assets/. Cần Pillow: python scripts/build-animals.py"""
+"""Vẽ 6 con vật bầu cua và bát xóc dạng emoji động vào assets/. Cần Pillow: python scripts/build-animals.py"""
 import math
 from pathlib import Path
 from PIL import Image, ImageDraw
@@ -149,11 +149,23 @@ def tom(d, t):
     eye(d, hx + 0.02, hy - 0.02, 0.035)
 
 
-DRAW = {"nai": nai, "bau": bau, "ga": ga, "ca": ca, "cua": cua, "tom": tom}
+def xoc(d, t):
+    """Bát úp trên dĩa, dùng lúc đang xóc."""
+    oval(d, 0.5, 0.8, 0.44, 0.12, (245, 243, 235, 255))
+    oval(d, 0.5, 0.78, 0.32, 0.07, (205, 228, 245, 255), int(0.015 * S))
+    red, gold = (200, 55, 45, 255), (245, 195, 60, 255)
+    d.chord(box(0.5, 0.76, 0.34, 0.46), 180, 360, fill=red, outline=INK, width=LINE)
+    d.arc(box(0.5, 0.76, 0.27, 0.36), 200, 340, fill=gold, width=int(0.03 * S))
+    oval(d, 0.5, 0.3, 0.1, 0.04, gold)
+    bar(d, [(0.17, 0.76), (0.83, 0.76)])
+
+
+DRAW = {"nai": nai, "bau": bau, "ga": ga, "ca": ca, "cua": cua, "tom": tom, "xoc": xoc}
 MOTION = {  # (góc lắc, nhún lên xuống, lắc ngang)
     "nai": (8, 0.02, 0), "bau": (10, 0, 0), "ga": (6, 0.04, 0),
-    "ca": (5, 0.02, 0.03), "cua": (0, 0.01, 0.05), "tom": (6, 0.03, 0),
+    "ca": (5, 0.02, 0.03), "cua": (0, 0.01, 0.05), "tom": (6, 0.03, 0), "xoc": (7, 0.03, 0.04),
 }
+SPEED = {"xoc": 4}  # xóc nhanh hơn con vật
 
 
 def frame(kind, i):
@@ -161,9 +173,10 @@ def frame(kind, i):
     img = Image.new("RGBA", (S, S))
     DRAW[kind](ImageDraw.Draw(img), t)
     angle, hop, side = MOTION[kind]
-    wave = math.sin(2 * math.pi * t)
+    k = SPEED.get(kind, 1)
+    wave = math.sin(2 * math.pi * t * k)
     img = img.rotate(angle * wave, Image.BICUBIC, center=(S / 2, S * 0.9),
-                     translate=(side * S * wave, -hop * S * abs(math.sin(2 * math.pi * t))))
+                     translate=(side * S * wave, -hop * S * abs(math.sin(2 * math.pi * t * k))))
     img = img.resize((SIZE, SIZE), Image.LANCZOS)
     # GIF chỉ có trong suốt hoặc đặc, nên cắt viền ở 50%.
     img.putalpha(img.getchannel("A").point(lambda a: 255 if a > 127 else 0))
@@ -179,9 +192,9 @@ if __name__ == "__main__":
         frames[0].save(path, save_all=True, append_images=frames[1:], duration=60, loop=0, disposal=2)
         print(path.name, path.stat().st_size, "bytes")
     if len(sys.argv) > 1:  # ảnh xem trước: python scripts/build-animals.py preview.png
-        sheet = Image.new("RGBA", (SIZE * 6, SIZE * 2), (49, 51, 56, 255))
+        sheet = Image.new("RGBA", (SIZE * len(DRAW), SIZE * 2), (49, 51, 56, 255))
         for k, kind in enumerate(DRAW):
             for row, i in enumerate((0, FRAMES // 4)):
                 f = frame(kind, i)
                 sheet.paste(f, (k * SIZE, row * SIZE), f)
-        sheet.resize((SIZE * 12, SIZE * 4), Image.NEAREST).save(sys.argv[1])
+        sheet.resize((SIZE * 2 * len(DRAW), SIZE * 4), Image.NEAREST).save(sys.argv[1])

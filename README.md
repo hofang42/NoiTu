@@ -45,7 +45,7 @@ Mỗi người có một ví xu riêng ở mỗi server, lần đầu được p
 | `/vi` | Xem số xu của mình |
 | `/bxhxu` | Top 10 nhiều xu nhất server |
 
-Hết giờ bot lắc 3 con. Mỗi con trúng trả 1 lần tiền cược kèm hoàn lại tiền gốc (cược 1.000 vào cua, ra 2 cua thì nhận 3.000); không trúng thì mất tiền cược. Bot tắt giữa ván thì chạy lại sẽ lắc và trả thưởng tiếp, không mất xu.
+Hết giờ bot xóc dĩa vài giây rồi lật lần lượt từng con, con cuối kèm tổng kết thắng thua. Mỗi con trúng trả 1 lần tiền cược kèm hoàn lại tiền gốc (cược 1.000 vào cua, ra 2 cua thì nhận 3.000); không trúng thì mất tiền cược. Bot tắt giữa ván thì chạy lại sẽ lắc và trả thưởng tiếp, không mất xu.
 
 Hình con vật vẽ bằng `python scripts/build-animals.py` (cần Pillow), bot tự tải lên làm emoji của ứng dụng.
 

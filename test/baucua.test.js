@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { Store } from '../src/store.js';
 import { Dictionary } from '../src/dictionary.js';
 import { Game } from '../src/game.js';
-import { BauCua, betReply } from '../src/baucua.js';
+import { BauCua, REVEAL_MS, SHAKE_MS, betReply } from '../src/baucua.js';
 import { ANIMALS, START_COINS, WORD_COINS, WIN_COINS, ROUND_MS, parseAmount, payout } from '../src/economy.js';
 
 const idx = (id) => ANIMALS.findIndex((a) => a.id === id);
@@ -17,6 +17,7 @@ function setup({ store = new Store(':memory:'), dice = ['cua', 'nai', 'bau'] } =
   const timers = [];
   const posts = [];
   const edits = [];
+  const sleeps = [];
   let n = 0;
   let rolls = 0;
   const bc = new BauCua({
@@ -27,9 +28,10 @@ function setup({ store = new Store(':memory:'), dice = ['cua', 'nai', 'bau'] } =
     now: () => clock.t,
     setTimer: (fn, ms) => { timers.push({ fn, ms }); return timers.length; },
     clearTimer: () => {},
+    sleep: async (ms) => { sleeps.push(ms); },
   });
   const bet = (user, animal, text, messageId = 'm1') => bc.bet({ channelId: 'c', messageId, userId: user, animal, text });
-  return { store, bc, clock, timers, posts, edits, bet };
+  return { store, bc, clock, timers, posts, edits, sleeps, bet };
 }
 
 test('đọc số xu', () => {
@@ -57,7 +59,7 @@ test('ví: phát ban đầu, cộng khi nối đúng và khi thắng', async () 
 });
 
 test('mỗi kênh chỉ một ván, hết giờ thì lắc và trả thưởng', async () => {
-  const { store, bc, clock, timers, posts, edits, bet } = setup();
+  const { store, bc, clock, timers, posts, edits, sleeps, bet } = setup();
   assert.equal(await bc.open('c', 'g'), true);
   assert.equal(await bc.open('c', 'g'), false);
   assert.equal(timers[0].ms, ROUND_MS);
@@ -77,7 +79,14 @@ test('mỗi kênh chỉ một ván, hết giờ thì lắc và trả thưởng',
   assert.equal(store.bcRound('c'), undefined);
   assert.equal(edits[0][0], 'm1');
   assert.ok(edits[0][1].components.every((row) => row.components.every((b) => b.data.disabled)));
-  const result = posts[1];
+  // xóc dĩa rồi lật từng con trên cùng một tin
+  assert.match(posts[1].content, /Đang xóc dĩa/);
+  assert.deepEqual(posts[1].embeds, []);
+  assert.deepEqual(edits.slice(1).map(([id]) => id), ['m2', 'm2', 'm2']);
+  assert.deepEqual(edits.slice(1).map(([, m]) => m.content), ['🦀 ❔ ❔', '🦀 🦌 ❔', '🦀 🦌 🍐']);
+  assert.deepEqual(edits.slice(1, 3).map(([, m]) => m.embeds.length), [0, 0]); // chưa lộ tổng kết
+  assert.deepEqual(sleeps, [SHAKE_MS, REVEAL_MS, REVEAL_MS]);
+  const result = edits.at(-1)[1];
   const text = result.embeds[0].data.description;
   assert.match(text, /<@a> đã cược \*\*cua 1\.500\*\* 🪙 và \*\*thắng 1\.500\*\*/);
   assert.match(text, /<@a> đã cược \*\*tôm 2\.000\*\* 🪙 và \*\*thua 2\.000\*\*/);
@@ -121,10 +130,21 @@ test('cược sai bị từ chối và không mất xu', async () => {
 });
 
 test('không ai cược thì báo, không lỗi', async () => {
-  const { bc, posts } = setup();
+  const { bc, edits } = setup();
   await bc.open('c', 'g');
   await bc.settle('c');
-  assert.match(posts[1].embeds[0].data.description, /không có ai cược/);
+  assert.match(edits.at(-1)[1].embeds[0].data.description, /không có ai cược/);
+});
+
+test('không sửa được tin đang xóc thì vẫn đăng tổng kết', async () => {
+  const { bc, posts, bet } = setup();
+  bc.edit = async () => { throw new Error('gone'); };
+  await bc.open('c', 'g');
+  bet('a', 'cua', '1000');
+  await bc.settle('c');
+  assert.equal(posts.length, 3); // bảng, bát đang xóc, tổng kết
+  assert.equal(posts[2].content, '🦀 🦌 🍐');
+  assert.match(posts[2].embeds[0].data.description, /thắng 1\.000/);
 });
 
 test('bot tắt lúc bảng chưa kịp đăng thì huỷ ván lặng lẽ', async () => {

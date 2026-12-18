@@ -174,7 +174,7 @@ function economy() {
   const timers = [];
   const posts = [];
   const baucua = new BauCua({ store, post: async (c, m) => { posts.push(m); return 'r1'; }, edit: async () => {},
-    roll: () => 4, now: () => clock.t, setTimer: (fn) => timers.push(fn), clearTimer: () => {} });
+    roll: () => 4, now: () => clock.t, setTimer: (fn) => timers.push(fn), clearTimer: () => {}, sleep: async () => {} });
   return { store, baucua, clock, timers, posts };
 }
 function interaction(kind, extra) {
@@ -184,7 +184,8 @@ function interaction(kind, extra) {
     isChatInputCommand: () => kind === 'command', isButton: () => kind === 'button', isModalSubmit: () => kind === 'modal',
     reply: async (r) => { out.replies.push(r); return { resource: { message: { id: 'b1' } } }; },
     editReply: async (r) => { out.edited = r; },
-    followUp: async (r) => { out.followUps = [...(out.followUps ?? []), r]; },
+    followUp: async (r) => { out.followUps = [...(out.followUps ?? []), r]; return { id: 'f1' }; },
+    webhook: { editMessage: async (id, r) => { out.followEdits = [...(out.followEdits ?? []), [id, r]]; } },
     showModal: async (m) => { out.modal = m; },
     ...extra,
   };
@@ -218,7 +219,10 @@ test('mở ván, bấm nút, nhập xu, hết giờ trả thưởng', async () =
   await new Promise((r) => setImmediate(r));
   // kết quả đi qua chính lệnh /baucua, không cần quyền gửi tin trong kênh
   assert.ok(open.edited.components[0].components.every((b) => b.data.disabled));
-  assert.match(open.followUps[0].embeds[0].data.description, /thắng 6\.000/);
+  assert.match(open.followUps[0].content, /Đang xóc dĩa/);
+  assert.equal(open.followEdits.length, 3);
+  assert.ok(open.followEdits.every(([id]) => id === 'f1'));
+  assert.match(open.followEdits.at(-1)[1].embeds[0].data.description, /thắng 6\.000/);
   assert.equal(d.posts.length, 0);
   // roll luôn ra con thứ 5 (cua) ×3: 2000 × 4
   assert.equal(d.store.coins('g', 'a'), 8000 + 8000);

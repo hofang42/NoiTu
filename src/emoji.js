@@ -6,7 +6,8 @@ export const FALLBACK = {
   ok: '✅', bad: '❌', unsure: '⚠️',
   1: '1️⃣', 2: '2️⃣', 3: '3️⃣', 4: '4️⃣', 5: '5️⃣', 6: '6️⃣', 7: '7️⃣', 8: '8️⃣', 9: '9️⃣', 10: '🔟',
 };
-export const ANIMAL_FALLBACK = Object.fromEntries(ANIMALS.map((a) => [a.id, a.fallback]));
+/** Emoji bầu cua: 6 con vật và `xoc` là bát đang xóc. */
+export const ANIMAL_FALLBACK = { ...Object.fromEntries(ANIMALS.map((a) => [a.id, a.fallback])), xoc: '🎲' };
 
 /**
  * Tìm emoji động `<prefix><kind>` của ứng dụng, thiếu cái nào thì tải lên từ `assets/`.

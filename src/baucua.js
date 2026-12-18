@@ -7,6 +7,10 @@ import { ANIMAL, ANIMALS, BET_MAX, BET_MIN, ROUND_MS, formatCoins, parseAmount, 
 export const BUTTON_PREFIX = 'bc:';
 export const MODAL_PREFIX = 'bcbet:';
 const COIN = '🪙';
+/** Thời gian xóc dĩa trước khi lật con đầu, và giữa hai lần lật. */
+export const SHAKE_MS = 3_000;
+export const REVEAL_MS = 1_500;
+const HIDDEN = '❔';
 
 /** Ván bầu cua mỗi kênh. Việc gửi/sửa tin nhắn được truyền vào để test không cần Discord. */
 export class BauCua {
@@ -15,15 +19,16 @@ export class BauCua {
   #via = new Map();
 
   constructor({ store, post, edit, emoji = () => null, roll = () => randomInt(ANIMALS.length), now = Date.now,
-    setTimer = setTimeout, clearTimer = clearTimeout }) {
-    Object.assign(this, { store, post, edit, emoji, roll, now, setTimer, clearTimer });
+    setTimer = setTimeout, clearTimer = clearTimeout, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
+    Object.assign(this, { store, post, edit, emoji, roll, now, setTimer, clearTimer, sleep });
   }
 
   icon(id) { return this.emoji(id) ?? ANIMAL[id].fallback; }
 
   /**
    * Mở ván. Trả về false nếu kênh đang có ván.
-   * `via` (tuỳ chọn): { post(channelId, board) → messageId, edit(board), followUp(result) } thay cho kênh.
+   * `via` (tuỳ chọn): { post(channelId, board) → messageId, edit(board), followUp(msg) → messageId,
+   * editFollowUp(messageId, msg) } thay cho kênh.
    */
   async open(channelId, guildId, via = {}) {
     const post = via.post ?? this.post;
@@ -32,7 +37,7 @@ export class BauCua {
     try {
       const messageId = await post(channelId, this.board(endsAt));
       this.store.bcSetMessage(channelId, messageId);
-      if (via.edit && via.followUp) this.#via.set(channelId, via);
+      if (via.edit && via.followUp && via.editFollowUp) this.#via.set(channelId, via);
     } catch (e) {
       // Không đăng được bảng thì chưa ai cược được, huỷ ván.
       this.store.bcSettle(channelId, () => 0);
@@ -62,7 +67,10 @@ export class BauCua {
     }, Math.max(0, endsAt - this.now())));
   }
 
-  /** Lắc, trả thưởng, khoá bảng và đăng kết quả. Trả thưởng trước khi gửi tin, nên lỗi mạng không làm mất xu. */
+  /**
+   * Lắc, trả thưởng, khoá bảng, rồi xóc dĩa và lật từng con.
+   * Trả thưởng trước khi gửi tin, nên lỗi mạng hay bot tắt giữa chừng không làm mất xu.
+   */
   async settle(channelId) {
     const dice = [this.roll(), this.roll(), this.roll()].map((i) => ANIMALS[i].id);
     const hits = (animal) => dice.filter((d) => d === animal).length;
@@ -78,9 +86,35 @@ export class BauCua {
       await (via ? via.edit(board) : this.edit(channelId, round.message_id, board))
         .catch((e) => console.error('Không khoá được bảng bầu cua:', e.message));
     }
-    const result = this.result(dice, bets);
-    await (via ? via.followUp(result).catch(() => this.post(channelId, result)) : this.post(channelId, result));
+    await this.#reveal(channelId, via, dice, bets);
     return { dice, bets };
+  }
+
+  /** Đăng bát đang xóc, lật lần lượt từng con, con cuối kèm tổng kết. */
+  async #reveal(channelId, via, dice, bets) {
+    const shaking = this.result(dice, bets, 0);
+    let edit;
+    if (via) {
+      try {
+        const id = await via.followUp(shaking);
+        edit = (msg) => via.editFollowUp(id, msg);
+      } catch { /* đăng vào kênh bên dưới */ }
+    }
+    if (!edit) {
+      const id = await this.post(channelId, shaking);
+      edit = (msg) => this.edit(channelId, id, msg);
+    }
+    await this.sleep(SHAKE_MS);
+    for (let shown = 1; shown <= dice.length; shown++) {
+      const msg = this.result(dice, bets, shown);
+      if (shown < dice.length) {
+        await edit(msg).catch((e) => console.error('Không lật được con bầu cua:', e.message));
+        await this.sleep(REVEAL_MS);
+      } else {
+        // Không sửa được thì đăng tổng kết thành tin mới, để ai cũng biết thắng thua.
+        await edit(msg).catch(() => this.post(channelId, msg));
+      }
+    }
   }
 
   board(endsAt, closed = false) {
@@ -104,7 +138,12 @@ export class BauCua {
     return { embeds: [embed], components: rows, allowedMentions: { parse: [] } };
   }
 
-  result(dice, bets) {
+  /** Tin kết quả khi đã lật `shown` con: 0 là đang xóc, đủ 3 con thì kèm tổng kết. */
+  result(dice, bets, shown = dice.length) {
+    const quiet = { allowedMentions: { parse: [] } };
+    if (!shown) return { content: `${this.emoji('xoc') ?? '🎲'} **Đang xóc dĩa...**`, embeds: [], ...quiet };
+    const content = dice.map((d, i) => (i < shown ? this.icon(d) : HIDDEN)).join(' ');
+    if (shown < dice.length) return { content, embeds: [], ...quiet };
     const lines = bets.map((b) => {
       const name = `**${ANIMAL[b.animal].name.toLowerCase()} ${formatCoins(b.amount)}** ${COIN}`;
       return b.prize
@@ -113,7 +152,7 @@ export class BauCua {
     });
     const embed = new EmbedBuilder().setColor(0xf1c40f).setTitle('Tổng kết')
       .setDescription(lines.join('\n') || 'Ván này không có ai cược.');
-    return { content: dice.map((d) => this.icon(d)).join(' '), embeds: [embed], allowedMentions: { parse: [] } };
+    return { content, embeds: [embed], ...quiet };
   }
 }
 

@@ -73,7 +73,8 @@ export async function handleEconomy(interaction, { store, baucua }) {
       const opened = await baucua.open(channelId, guildId, {
         post: async (_, board) => (await interaction.reply({ ...board, withResponse: true })).resource.message.id,
         edit: (board) => interaction.editReply(board),
-        followUp: (result) => interaction.followUp(result),
+        followUp: async (msg) => (await interaction.followUp(msg)).id,
+        editFollowUp: (id, msg) => interaction.webhook.editMessage(id, msg),
       });
       if (!opened) return whisper('Kênh này đang có ván bầu cua. Bấm nút trên bảng để cược.');
     }
