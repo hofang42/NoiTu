@@ -6,7 +6,7 @@ Từ đã dùng bị khoá trong 50 lượt đúng tiếp theo của kênh (tín
 
 Khi hết lựa chọn trong dữ liệu có sẵn, từ server thêm và kết quả đã lưu, bot tìm thêm trên Wiktionary theo tiếng cuối hoặc chữ cái cuối. Nếu gặp lỗi và chưa xác định được đường nối, bot báo ⚠️ và chờ người chơi gửi lại trước khi tính điểm.
 
-Bấm reaction ❓ ngay dưới từ đúng để nhận tin nhắn riêng giải thích nguồn chấm từ. Nếu bạn khóa tin nhắn riêng, bot gửi nút `?` trong kênh để bạn xem nguồn. Khi tra online tiếng Anh, bot loại các mục chỉ có tên riêng, trừ tên tháng và ngày trong tuần.
+Bấm reaction ❓ ngay dưới từ đúng để bot trả lời trong kênh, kèm tối đa hai nghĩa và liên kết đến mục từ. Khi tra online tiếng Anh, bot loại các mục chỉ có tên riêng, trừ tên tháng và ngày trong tuần.
 
 Kênh tiếng Anh có thêm luật: mỗi ván đếm số từ kết thúc bằng từng chữ cái (tính cả từ mở đầu), ai nối từ làm một chữ đạt 10 lần thì thắng. Bot thả số đếm ngay sau tick.
 

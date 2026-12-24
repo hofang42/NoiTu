@@ -41,7 +41,8 @@ export class Store {
         lang TEXT NOT NULL, word TEXT NOT NULL, found INTEGER NOT NULL, at INTEGER NOT NULL,
         PRIMARY KEY (lang, word)) WITHOUT ROWID;
       CREATE TABLE IF NOT EXISTS turn_sources (
-        message_id TEXT PRIMARY KEY, lang TEXT NOT NULL, word TEXT NOT NULL, kind TEXT NOT NULL
+        message_id TEXT PRIMARY KEY, lang TEXT NOT NULL, word TEXT NOT NULL, kind TEXT NOT NULL,
+        explained INTEGER NOT NULL DEFAULT 0
       ) WITHOUT ROWID;
     `);
     // Database tạo trước khi có luật 50 lượt chưa có cột này.
@@ -49,6 +50,9 @@ export class Store {
       this.db.exec('ALTER TABLE used ADD COLUMN turn INTEGER NOT NULL DEFAULT 0');
     }
     this.#transaction(() => {
+      if (!this.#all('PRAGMA table_info(turn_sources)').some((c) => c.name === 'explained')) {
+        this.db.exec('ALTER TABLE turn_sources ADD COLUMN explained INTEGER NOT NULL DEFAULT 0');
+      }
       if (!this.#all('PRAGMA table_info(online)').some((c) => c.name === 'source')) {
         this.db.exec("ALTER TABLE online ADD COLUMN source TEXT; DELETE FROM online WHERE lang = 'en' AND found = 0");
       }
@@ -69,10 +73,13 @@ export class Store {
 
   game(channelId) { return this.#get('SELECT * FROM games WHERE channel_id = ?', channelId); }
   saveTurnSource(messageId, lang, word, kind) {
-    this.#run('INSERT OR IGNORE INTO turn_sources VALUES (?, ?, ?, ?)', messageId, lang, word, kind);
+    this.#run('INSERT OR IGNORE INTO turn_sources (message_id, lang, word, kind) VALUES (?, ?, ?, ?)', messageId, lang, word, kind);
   }
   turnSource(messageId) {
-    return this.#get('SELECT lang, word, kind FROM turn_sources WHERE message_id = ?', messageId);
+    return this.#get('SELECT lang, word, kind, explained FROM turn_sources WHERE message_id = ?', messageId);
+  }
+  markTurnExplained(messageId) {
+    this.#run('UPDATE turn_sources SET explained = 1 WHERE message_id = ?', messageId);
   }
   #lastTurn(channelId) {
     return this.#get('SELECT COALESCE(MAX(turn), 0) AS turn FROM used WHERE channel_id = ?', channelId).turn;

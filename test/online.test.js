@@ -12,6 +12,18 @@ const fake = (routes) => async (url) => {
 };
 const VI = 'vi.wiktionary.org', EN = 'en.wiktionary.org', API = 'api.dictionaryapi.dev';
 
+test('đọc nghĩa và trả link đúng ngôn ngữ trên Wiktionary', async () => {
+  const vi = '{{-vie-}}\n{{-pron-}}\n{{-dfn-}}\n# [[May]] theo [[kích thước]].\n#: ví dụ';
+  assert.deepEqual(await createLookup({ fetchFn: fake({ [VI]: wiki(vi) }) }).definition('vi', 'may đo'), {
+    url: 'https://vi.wiktionary.org/wiki/may%20%C4%91o', definitions: ['May theo kích thước.'],
+  });
+  const en = '==English==\n===Noun===\n# The name of the letter [[Г]].\n==Swedish==\n===Verb===\n# Give.';
+  assert.deepEqual(await createLookup({ fetchFn: fake({ [EN]: wiki(en) }) })
+    .definition('en', 'ge', 'https://en.wiktionary.org/wiki/ge#English'), {
+    url: 'https://en.wiktionary.org/wiki/ge#English', definitions: ['The name of the letter Г.'],
+  });
+});
+
 function batch(titles, more) {
   const pages = titles.map(([title, content]) => ({ title, ...wiki(content).body.query.pages[0] }));
   return { ok: true, status: 200, json: async () => ({

@@ -13,17 +13,34 @@ const CALENDAR = new Set([
   'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday',
 ]);
 
-function playableEnglish(content, title = '') {
-  const start = SECTION['en.wiktionary.org'].en.exec(content);
-  if (!start) return false;
-  const english = content.slice(start.index + start[0].length).split(/^==[^=\n]+==[ \t]*$/m)[0];
-  const sections = english.split(/^={3,}\s*([^=\n]+?)\s*={3,}[ \t]*$/m);
+function languageSection(host, lang, content) {
+  const start = SECTION[host][lang].exec(content);
+  if (!start) return '';
+  const body = content.slice(start.index + start[0].length);
+  return body.split(/^==[^=\n]+==[ \t]*$|^----+[ \t]*$|^\{\{langname\|[a-z-]+\}\}[ \t]*$/m)[0];
+}
+
+function wikiSenses(host, lang, content, title = '') {
+  const body = languageSection(host, lang, content);
+  const definition = /^#[ \t]*(?![#:*])([^\s#:*].*)$/gm;
+  if (lang === 'vi') return [...body.matchAll(definition)].map((match) => match[1]);
+  const sections = body.split(/^={3,}\s*([^=\n]+?)\s*={3,}[ \t]*$/m);
+  const senses = [];
   for (let i = 1; i < sections.length; i += 2) {
     const pos = sections[i].trim().toLowerCase();
     if (pos === 'proper noun' && !CALENDAR.has(title.toLowerCase())) continue;
-    if (/^#(?![#:*])\s*\S/m.test(sections[i + 1])) return true;
+    for (const match of sections[i + 1].matchAll(definition)) senses.push(match[1]);
   }
-  return false;
+  return senses;
+}
+
+function plainSense(sense) {
+  return sense.replace(/\{\{(?:l|m|link|mention|w|wikipedia)\|(?:[a-z-]+\|)?([^|{}]+)(?:\|[^{}]*)?\}\}/gi, '$1')
+    .replace(/\{\{(?:[^|{}]+ of)\|[a-z-]+\|([^|{}]+)(?:\|[^{}]*)?\}\}/gi, (_, word) => `Variant of ${word}`)
+    .replace(/\[\[(?:[^\]|]*\|)?([^\]]+)\]\]/g, '$1')
+    .replace(/\{\{[^{}]*\}\}/g, '')
+    .replace(/<ref\b[^>]*>.*?<\/ref>|<[^>]*>|'{2,}/gi, '')
+    .replace(/\s+/g, ' ').trim();
 }
 const WIKI_QUERY = {
   action: 'query', prop: 'revisions', rvprop: 'content', rvslots: 'main',
@@ -39,7 +56,7 @@ function matches(host, lang, page) {
   if (page.missing || page.invalid) return false;
   const content = page.revisions?.[0]?.slots?.main?.content;
   if (typeof content !== 'string') throw new Error('Thiếu nội dung mục từ');
-  return lang === 'en' ? playableEnglish(content, page.title) : SECTION[host][lang].test(content);
+  return lang === 'en' ? wikiSenses(host, lang, content, page.title).length > 0 : SECTION[host][lang].test(content);
 }
 
 async function wikiQuery(host, request, options) {
@@ -50,15 +67,21 @@ async function wikiQuery(host, request, options) {
   return data;
 }
 
-const wiktionary = (host) => ({ host, async find(lang, word, request) {
+const wiktionary = (host) => ({ host, async find(lang, word, request, explain = false) {
   // Trang có thể đặt tên theo kiểu bỏ dấu nào cũng được.
   const variants = spellings(word);
   if (lang === 'en') variants.push(variants[0][0].toUpperCase() + variants[0].slice(1));
   const titles = [...new Set(variants)].join('|');
   const pages = (await wikiQuery(host, request, { titles, redirects: '1' })).query?.pages;
   if (!pages?.length) throw new Error(`${host}: phản hồi lạ`);
-  const page = pages.find((p) => matches(host, lang, p));
-  return page && wikiLink(host, lang, page.title ?? word);
+  for (const page of pages) {
+    if (!matches(host, lang, page)) continue;
+    const url = wikiLink(host, lang, page.title ?? word);
+    if (!explain) return { url };
+    const definitions = wikiSenses(host, lang, page.revisions[0].slots.main.content, page.title)
+      .map(plainSense).filter((text) => /\p{L}/u.test(text) && !text.includes('{{'));
+    if (definitions.length) return { url, definitions };
+  }
 } });
 
 const dictionaryApi = { host: 'api.dictionaryapi.dev', async find(_lang, word, request) {
@@ -71,8 +94,9 @@ const dictionaryApi = { host: 'api.dictionaryapi.dev', async find(_lang, word, r
   if (!meanings?.length) {
     throw new Error('Thiếu định nghĩa phù hợp');
   }
-  if (!CALENDAR.has(word) && meanings.every((m) => /^proper noun$/i.test(m.partOfSpeech))) return;
-  return url;
+  const eligible = meanings.filter((m) => CALENDAR.has(word) || !/^proper noun$/i.test(m.partOfSpeech));
+  if (!eligible.length) return;
+  return { url, definitions: eligible.flatMap((m) => m.definitions.map((sense) => sense.definition)).filter(Boolean) };
 } };
 
 const SOURCES = {
@@ -117,11 +141,21 @@ export function createLookup({ fetchFn = fetch, now = Date.now } = {}) {
   }
 
   async function lookupOnline(lang, word, onSource) {
-    const url = await search(SOURCES[lang], ({ find }, request) => find(lang, key(word), request));
-    if (!url) return url;
-    onSource?.(url);
+    const entry = await search(SOURCES[lang], ({ find }, request) => find(lang, key(word), request));
+    if (!entry) return entry;
+    onSource?.(entry.url);
     return true;
   }
+
+  lookupOnline.definition = (lang, word, preferredUrl) => {
+    const sources = [...SOURCES[lang]];
+    const preferred = sources.findIndex(({ host }) => preferredUrl?.startsWith(`https://${host}/`));
+    if (preferred > 0) sources.unshift(...sources.splice(preferred, 1));
+    return search(sources, async ({ find }, request) => {
+      const entry = await find(lang, key(word), request, true);
+      return entry?.definitions?.length ? entry : undefined;
+    });
+  };
 
   lookupOnline.findNext = async (lang, first, isUsed) => {
     const prefixes = lang === 'vi' ? spellings(first).map((s) => s + ' ') : [first, first.toUpperCase()];
@@ -150,8 +184,8 @@ export function createLookup({ fetchFn = fetch, now = Date.now } = {}) {
           }
           for (const word of redirects) {
             if (now() >= deadline) throw new Error('Hết thời gian kiểm tra chuyển hướng');
-            const url = await find(lang, word, request);
-            if (url) return { word, url };
+            const entry = await find(lang, word, request);
+            if (entry) return { word, url: entry.url };
           }
           cursor = data.continue;
         } while (cursor);

@@ -1,5 +1,5 @@
 import {
-  ActionRowBuilder, ButtonBuilder, ButtonStyle, Client, Events, GatewayIntentBits, MessageFlags, Partials,
+  ActionRowBuilder, ButtonBuilder, ButtonStyle, Client, escapeMarkdown, Events, GatewayIntentBits, MessageFlags, Partials,
   PermissionFlagsBits, SlashCommandBuilder, InteractionContextType,
 } from 'discord.js';
 import { EN_MIN_LETTERS, LANGS, parse, key, tail } from './text.js';
@@ -32,6 +32,7 @@ const EXPLAIN = {
 const ADMIN = new Set(['themtu', 'xoatu']);
 const SOURCE_PREFIX = 'noitu-source:';
 const QUESTION = '❓';
+const pendingQuestions = new Set();
 
 function sourceButton(lang, kind, word) {
   return new ActionRowBuilder().addComponents(new ButtonBuilder()
@@ -92,21 +93,42 @@ export async function handleSource(interaction, deps) {
 
 export async function handleQuestion(reaction, user, deps) {
   if (reaction.emoji.name !== QUESTION || user.bot) return;
-  const message = reaction.message;
+  let message = reaction.message;
   const source = deps.store.turnSource(message.id);
-  if (!source) return;
-  if (user.partial) user = await user.fetch();
-  if (user.bot) return;
-  const payload = await explainSource(source, deps);
+  if (!source || source.explained || pendingQuestions.has(message.id)) return;
+  const id = message.id;
+  pendingQuestions.add(id);
   try {
-    await user.send(payload);
-  } catch (error) {
-    if (error.code !== 50007) throw error;
-    // Người chơi khóa DM vẫn có thể xem riêng qua nút của Discord.
+    if (user.partial && (await user.fetch()).bot) return;
+    if (message.partial) message = await message.fetch();
+    const { lang, word } = source;
+    const vi = lang === 'vi';
+    const preferred = deps.store.onlineSource(lang, word);
+    const entry = await deps.dict.online.definition(lang, word, preferred);
+    const lines = [`**${escapeMarkdown(word)}**`];
+    if (entry) {
+      const definitions = [...new Set(entry.definitions)].slice(0, 2);
+      for (const definition of definitions) {
+        const excerpt = definition.length > 220 ? definition.slice(0, 217) + '…' : definition;
+        lines.push(`- ${escapeMarkdown(excerpt.replace(/\s+/g, ' '))}`);
+      }
+      const label = entry.url.includes('api.dictionaryapi.dev') ? 'DictionaryAPI' : 'Wiktionary';
+      lines.push(`[${vi ? 'Nguồn' : 'Source'} · ${label}](<${entry.url}>)`);
+    } else {
+      lines.push(vi ? 'Chưa lấy được định nghĩa từ nguồn trực tuyến.' : 'No definition available from the online sources.');
+      const wiki = vi ? 'vi.wiktionary.org' : 'en.wiktionary.org';
+      const url = preferred ?? `https://${wiki}/wiki/Special:Search?search=${encodeURIComponent(word)}`;
+      lines.push(`[${vi ? 'Tra từ' : 'Look up this word'}](<${url}>)`);
+    }
     await message.reply({
-      components: [sourceButton(source.lang, source.kind, source.word)],
+      content: lines.join('\n'),
+      flags: MessageFlags.SuppressEmbeds,
       allowedMentions: { parse: [], repliedUser: false },
+      failIfNotExists: true,
     });
+    deps.store.markTurnExplained(id);
+  } finally {
+    pendingQuestions.delete(id);
   }
 }
 

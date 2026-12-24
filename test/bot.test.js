@@ -4,7 +4,7 @@ import { PermissionFlagsBits } from 'discord.js';
 import { Store } from '../src/store.js';
 import { Dictionary } from '../src/dictionary.js';
 import { Game } from '../src/game.js';
-import { command, handleCommand, handleMessage, handleQuestion, handleSource } from '../src/bot.js';
+import { command, handleCommand, handleMessage, handleQuestion } from '../src/bot.js';
 
 function setup() {
   const store = new Store(':memory:');
@@ -121,31 +121,34 @@ test('emoji động lỗi thì thả emoji thường', async () => {
   assert.deepEqual(seen, ['<a:noitu_ok:1>', '✅', '❓']);
 });
 
-test('nút nguồn mở đúng mục từ online đã lưu, kể cả khi lượt dùng cache', async () => {
+test('reaction gửi nghĩa và trích dẫn bằng một reply dưới từ đúng', async () => {
   const d = setup();
   const url = 'https://en.wiktionary.org/wiki/October#English';
   d.dict.online = async (_lang, _word, onSource) => { onSource(url); return true; };
   d.store.startRound('c', 'g', 'en', 'solo');
   await d.dict.check('g', 'en', 'october');
   d.dict.online = async () => assert.fail('Không cần tra lại khi đã lưu nguồn');
+  d.dict.online.definition = async (lang, word, preferred) => {
+    assert.deepEqual([lang, word, preferred], ['en', 'october', url]);
+    return { url, definitions: ['The tenth month of the Gregorian calendar.'] };
+  };
   d.dict.add('g', 'en', 'river');
-  let response;
+  const replies = [];
   await handleMessage({
     id: 'oct', author: { id: 'a', bot: false }, inGuild: () => true, channelId: 'c', guildId: 'g', content: 'October',
     react: async () => {},
   }, d.game);
-  const reaction = { emoji: { name: '❓' }, message: { id: 'oct' } };
-  const user = { send: async (payload) => { response = payload; } };
+  const reaction = { emoji: { name: '❓' }, message: { id: 'oct', reply: async (payload) => replies.push(payload) } };
+  const user = {};
   await handleQuestion(reaction, { ...user, bot: true }, d);
   await handleQuestion({ ...reaction, message: { id: 'other' } }, user, d);
-  assert.equal(response, undefined);
+  assert.equal(replies.length, 0);
+  await Promise.all([handleQuestion(reaction, user, d), handleQuestion(reaction, user, d)]);
   await handleQuestion(reaction, user, d);
-  assert.ok(response.content.includes(url));
-  let customId;
-  reaction.message.reply = async (m) => { customId = m.components[0].toJSON().components[0].custom_id; };
-  await handleQuestion(reaction, { send: async () => { throw Object.assign(new Error(), { code: 50007 }); } }, d);
-  await handleSource({ isButton: () => true, inGuild: () => true, customId, reply: async (m) => { response = m; } }, d);
-  assert.ok(response.content.includes(url));
+  assert.equal(replies.length, 1);
+  assert.match(replies[0].content, /The tenth month/);
+  assert.ok(replies[0].content.includes(`[Source · Wiktionary](<${url}>)`));
+  assert.equal(replies[0].allowedMentions.repliedUser, false);
 });
 test('xem và xoá từ đã thêm', async () => {
   const d = setup();
