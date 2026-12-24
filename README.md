@@ -72,5 +72,5 @@ Mỗi token chỉ nên chạy một bản bot cùng lúc.
 ## Nguồn từ điển
 
 - `data/vi.txt`: lọc từ [undertheseanlp/dictionary](https://github.com/undertheseanlp/dictionary) (GPL-3.0), gộp từ Hồ Ngọc Đức, tudientv và Wiktionary. Tạo lại bằng `npm run build-dict`.
-- Tiếng Anh: [an-array-of-english-words](https://www.npmjs.com/package/an-array-of-english-words) (MIT).
+- Tiếng Anh: [an-array-of-english-words](https://www.npmjs.com/package/an-array-of-english-words) (MIT). Bot lọc các mục chỉ có nghĩa là họ theo `data/en-surnames.txt` (bản trích Kaikki ngày 30/10/2026 từ Wiktionary ngày 01/10/2026). Để tạo lại danh sách, tải bản [English JSONL nén gzip](https://kaikki.org/dictionary/English/kaikki.org-dictionary-English.jsonl.gz) rồi chạy `node scripts/build-en-surnames.mjs <tệp.jsonl.gz>`.
 - Tra online khi thiếu từ: Wiktionary (Việt, Anh), dictionaryapi.dev. Chỉ từ đang cần tra được gửi đi, không kèm thông tin người chơi.

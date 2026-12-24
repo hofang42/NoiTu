@@ -19,6 +19,24 @@ function setup(online = async () => false, path = ':memory:') {
 }
 const play = (game, user, text, ch = 'c') => game.play({ channelId: ch, userId: user, text });
 
+test('lọc họ riêng trong danh sách offline và cache, giữ từ có nghĩa thông thường', async () => {
+  const store = new Store(':memory:');
+  const words = loadWords();
+  const dict = new Dictionary({
+    words, store, online: async () => assert.fail('Danh sách đã đủ để kết luận'),
+  });
+  for (const word of ['albee', 'chumley']) {
+    assert.ok(!words.en.all.includes(word));
+    store.saveOnline('en', word, true);
+    assert.equal(await dict.check('g', 'en', word), false);
+  }
+  assert.equal(dict.hasNext('g', 'en', 'solo', (word) => word !== 'albee'), false);
+  for (const word of ['rose', 'smith']) assert.equal(await dict.check('g', 'en', word), true);
+  dict.add('g', 'en', 'albee');
+  assert.equal(await dict.check('g', 'en', 'albee'), true);
+  store.close();
+});
+
 test('tránh xử thắng sớm, lưu đường nối online và nguồn cho lượt kế tiếp', async () => {
   const { game, store, dict } = setup();
   const url = 'https://vi.wiktionary.org/wiki/ro%20r%C3%B3';

@@ -3,6 +3,10 @@ import englishWords from 'an-array-of-english-words' with { type: 'json' };
 import { EN_MIN_LETTERS, key, head, tail } from './text.js';
 
 const MIN_NEXT_FOR_START = 5;
+const EN_SURNAMES = new Set(
+  readFileSync(new URL('../data/en-surnames.txt', import.meta.url), 'utf8').trim().split(/\r?\n/),
+);
+const isSurnameOnly = (lang, word) => lang === 'en' && EN_SURNAMES.has(word);
 const EN_STARTS = ['apple', 'music', 'garden', 'planet', 'window', 'river', 'dragon', 'summer', 'coffee', 'rocket',
   'mountain', 'orange', 'pencil', 'castle', 'forest', 'bridge', 'island', 'guitar', 'winter', 'friend'];
 
@@ -24,7 +28,8 @@ export function loadWords() {
     .filter((l) => l.endsWith('*'))
     .map((l) => l.slice(0, -1))
     .filter((w) => (index.get(tail('vi', key(w)))?.length ?? 0) >= MIN_NEXT_FOR_START);
-  return { vi: { all, starts }, en: { all: englishWords.filter((w) => w.length >= EN_MIN_LETTERS && /^[a-z]+$/.test(w)), starts: EN_STARTS } };
+  const en = englishWords.filter((w) => w.length >= EN_MIN_LETTERS && /^[a-z]+$/.test(w) && !isSurnameOnly('en', w));
+  return { vi: { all, starts }, en: { all: en, starts: EN_STARTS } };
 }
 
 export class Dictionary {
@@ -41,7 +46,8 @@ export class Dictionary {
   /** true | false | null (chưa tra được). */
   async check(guildId, lang, word) {
     word = key(word);
-    if (this.langs[lang].keys.has(key(word)) || this.store.isCustom(guildId, lang, word)) return true;
+    if (this.langs[lang].keys.has(word) || this.store.isCustom(guildId, lang, word)) return true;
+    if (isSurnameOnly(lang, word)) return false;
     const saved = this.store.onlineResult(lang, word);
     if (saved !== undefined) return saved;
     let source;
@@ -61,14 +67,16 @@ export class Dictionary {
     const t = tail(lang, key(word));
     return (
       (this.langs[lang].index.get(t) ?? []).some((k) => !isUsed(k)) ||
-      this.store.extraWords(guildId, lang).some((k) => head(lang, k) === t && !isUsed(k))
+      this.store.extraWords(guildId, lang).some((k) =>
+        head(lang, k) === t && !isUsed(k) && (!isSurnameOnly(lang, k) || this.store.isCustom(guildId, lang, k)))
     );
   }
 
   async canContinue(guildId, lang, word, isUsed) {
     if (this.hasNext(guildId, lang, word, isUsed)) return true;
     if (!this.online.findNext) return false;
-    const match = await this.online.findNext(lang, tail(lang, key(word)), isUsed);
+    const blocked = (candidate) => isUsed(candidate) || isSurnameOnly(lang, candidate);
+    const match = await this.online.findNext(lang, tail(lang, key(word)), blocked);
     if (match) {
       this.store.saveOnline(lang, match.word, true, match.url);
       return true;
