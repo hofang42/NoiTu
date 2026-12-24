@@ -1,5 +1,6 @@
 import {
-  Client, Events, GatewayIntentBits, MessageFlags, PermissionFlagsBits, SlashCommandBuilder, InteractionContextType,
+  ActionRowBuilder, ButtonBuilder, ButtonStyle, Client, Events, GatewayIntentBits, MessageFlags,
+  PermissionFlagsBits, SlashCommandBuilder, InteractionContextType,
 } from 'discord.js';
 import { EN_MIN_LETTERS, LANGS, parse, key, tail } from './text.js';
 import { FALLBACK, loadAnimals, loadReactions } from './emoji.js';
@@ -10,6 +11,7 @@ import { TAIL_WINS } from './game.js';
 
 const EXPLAIN = {
   vi: {
+    next: ({ word }) => `**${word}** hợp lệ. Bot chưa kiểm tra được đường nối nên chưa tính lượt. Bạn gửi lại sau nhé.`,
     used: ({ wait }) => `Từ này đã được sử dụng trong ${REUSE_AFTER} lượt gần đây. Bạn có thể dùng lại sau **${wait}** lượt nữa.`,
     unknown: ({ word }) => `Không tìm thấy **${word}** trong từ điển.`,
     link: ({ need }) => `Từ phải bắt đầu bằng **${need}**.`,
@@ -17,6 +19,7 @@ const EXPLAIN = {
     unsure: ({ word }) => `Chưa tra được **${word}** vì từ điển online đang lỗi. Bạn gửi lại sau nhé.`,
   },
   en: {
+    next: ({ word }) => `**${word}** is valid. Could not check for a next word. This turn hasn't been scored. Please try again later.`,
     used: ({ wait }) => `This word was used in the last ${REUSE_AFTER} turns. You can use it again in **${wait}** more ${wait === 1 ? 'turn' : 'turns'}.`,
     unknown: ({ word }) => `**${word}** is not in the dictionary.`,
     link: ({ need }) => `The word must start with **${need.toUpperCase()}**.`,
@@ -27,6 +30,60 @@ const EXPLAIN = {
 };
 
 const ADMIN = new Set(['themtu', 'xoatu']);
+const SOURCE_PREFIX = 'noitu-source:';
+
+function sourceButton(lang, kind, word) {
+  return new ActionRowBuilder().addComponents(new ButtonBuilder()
+    .setCustomId(`${SOURCE_PREFIX}${lang}:${kind}:${word}`)
+    .setLabel('?').setStyle(ButtonStyle.Secondary));
+}
+
+export async function handleSource(interaction, { store, dict }) {
+  if (!interaction.isButton() || !interaction.customId.startsWith(SOURCE_PREFIX) || !interaction.inGuild()) return;
+  const [lang, kind, word] = interaction.customId.slice(SOURCE_PREFIX.length).split(':');
+  const vi = lang === 'vi';
+  const encoded = encodeURIComponent(word);
+  const wiki = (host) => `[${host}](<https://${host}/wiki/Special:Search?search=${encoded}>)`;
+  const api = `[DictionaryAPI](<https://api.dictionaryapi.dev/api/v2/entries/en/${encoded}>)`;
+  const sources = vi ? [wiki('vi.wiktionary.org'), wiki('en.wiktionary.org')] : [api, wiki('en.wiktionary.org')];
+  let detail;
+  let deferred = false;
+  switch (kind) {
+    case 'local':
+      detail = vi
+        ? 'Có trong dữ liệu bot, trích từ [undertheseanlp/dictionary](<https://github.com/undertheseanlp/dictionary>).'
+        : 'Found in the bundled [an-array-of-english-words 2.0.0](<https://www.npmjs.com/package/an-array-of-english-words/v/2.0.0>) word list.';
+      detail += '\n' + (vi ? 'Tra thêm' : 'Look up') + ' · ' + sources.join(' · ');
+      break;
+    case 'custom':
+      detail = vi ? 'Từ do server thêm qua `/noitu themtu`. Xem danh sách bằng `/noitu dsthem`.'
+        : 'Added by this server via `/noitu themtu`. See the list with `/noitu dsthem`.';
+      break;
+    case 'online': {
+      let url = store.onlineSource(lang, word);
+      if (!url) {
+        await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+        deferred = true;
+        await dict.online(lang, word, (source) => { url = source; });
+        if (url) store.saveOnline(lang, word, true, url);
+      }
+      detail = url ? (vi ? `[Mục từ bot tìm thấy](<${url}>)` : `[Dictionary entry found by the bot](<${url}>)`)
+        : (vi ? 'Kết quả cũ đã xác nhận từ. Tra lại tại' : 'An older lookup confirmed this word. Check again at') + ' ' + sources.join(' · ');
+      break;
+    }
+    case 'unknown':
+      detail = (vi ? 'Bot chưa tìm thấy mục từ trong các nguồn đang dùng.' : 'The bot found no matching entry in its sources.') + ' ' + sources.join(' · ');
+      break;
+    case 'unsure':
+      detail = (vi ? 'Lượt tra gặp lỗi ở ít nhất một nguồn.' : 'At least one source failed during lookup.') + ' ' + sources.join(' · ');
+      break;
+    default:
+      return;
+  }
+  const payload = { content: `**${word}**\n${detail}`, flags: MessageFlags.SuppressEmbeds };
+  return deferred ? interaction.editReply(payload)
+    : interaction.reply({ ...payload, flags: payload.flags | MessageFlags.Ephemeral });
+}
 
 const langOption = (required) => (o) =>
   o.setName('ngonngu').setDescription('Ngôn ngữ').setRequired(required)
@@ -145,6 +202,12 @@ export async function handleMessage(message, game, reactions = FALLBACK) {
   if (message.author.bot || !message.inGuild()) return;
   const turn = await game.play({ channelId: message.channelId, userId: message.author.id, text: message.content });
   if (!turn) return;
+  const accepted = turn.result === 'ok' || turn.result === 'win' || turn.reason === 'next';
+  const kind = accepted ? game.dict.sourceKind(message.guildId, turn.lang, turn.word) : (turn.reason ?? turn.result);
+  const components = accepted || kind === 'unknown' || kind === 'unsure'
+    ? [sourceButton(turn.lang, kind, turn.word)] : [];
+  const reply = (content) => message.reply({ content, components, allowedMentions: { parse: [], repliedUser: false } })
+    .catch((e) => console.error('Không trả lời được:', e.message));
   // Reaction lỗi (tin bị xoá, thiếu quyền) vẫn phải báo từ mới, vì ván đã đổi.
   const react = (kind) => message.react(reactions[kind]).catch((e) => {
     if (reactions[kind] === FALLBACK[kind]) throw e;
@@ -154,25 +217,30 @@ export async function handleMessage(message, game, reactions = FALLBACK) {
   if (turn.count >= 1 && turn.count <= TAIL_WINS) await react(turn.count);
   const explain = EXPLAIN[turn.lang]?.[turn.reason ?? turn.result];
   if (explain) {
-    await message.reply({ content: explain(turn), allowedMentions: { parse: [], repliedUser: false } })
-      .catch((e) => console.error('Không trả lời được:', e.message));
+    await reply(explain(turn));
   }
   if (turn.result === 'ok' && turn.count === TAIL_WINS - 1) {
     await message.channel.send({
       content: `🔥 **${tail(turn.lang, turn.word).toUpperCase()}**: ${turn.count}/${TAIL_WINS}. One more word ending in this letter wins!`,
+      components,
     });
+  } else if (turn.result === 'ok') {
+    await reply(`**${turn.word}**`);
   }
   if (turn.result === 'win') {
     const { lang } = turn;
     const why = turn.byCount
       ? `🏆 **${turn.word}** is the ${TAIL_WINS}th word ending in **${tail(lang, turn.word).toUpperCase()}**. <@${message.author.id}> wins!`
-      : `🏆 Không còn từ nào nối được **${turn.word}**, <@${message.author.id}> thắng!`;
+      : lang === 'en'
+        ? `🏆 No available word follows **${turn.word}**. <@${message.author.id}> wins!`
+        : `🏆 Không còn từ nào nối được **${turn.word}**, <@${message.author.id}> thắng!`;
     // Ván mới có thể đã bị dừng trong lúc chờ thả reaction.
     const next = game.store.game(message.channelId)?.current === turn.next
       ? `\n${lang === 'en' ? 'New round' : 'Ván mới'}: ${prompt(lang, turn.next)}` : '';
     await message.channel.send({
       content: why + next,
       allowedMentions: { parse: [] },
+      components,
     });
   }
 }
@@ -269,7 +337,7 @@ export function createBot(deps) {
     baucua.resume(); // ván bầu cua còn dở lúc bot tắt
   });
   client.on(Events.MessageCreate, (m) => handleMessage(m, deps.game, reactions).catch((e) => console.error('Lỗi xử lý tin nhắn:', e)));
-  client.on(Events.InteractionCreate, (i) => Promise.all([handleCommand(i, deps), handleEconomy(i, { ...deps, baucua })])
+  client.on(Events.InteractionCreate, (i) => Promise.all([handleCommand(i, deps), handleEconomy(i, { ...deps, baucua }), handleSource(i, deps)])
     .catch((e) => console.error('Lỗi xử lý lệnh:', e)));
   client.on(Events.Error, (e) => console.error('Lỗi kết nối:', e));
   return client;

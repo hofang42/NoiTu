@@ -45,6 +45,11 @@ export class Store {
     if (!this.#all('PRAGMA table_info(used)').some((c) => c.name === 'turn')) {
       this.db.exec('ALTER TABLE used ADD COLUMN turn INTEGER NOT NULL DEFAULT 0');
     }
+    this.#transaction(() => {
+      if (!this.#all('PRAGMA table_info(online)').some((c) => c.name === 'source')) {
+        this.db.exec("ALTER TABLE online ADD COLUMN source TEXT; DELETE FROM online WHERE lang = 'en' AND found = 0");
+      }
+    });
   }
 
   #run(sql, ...args) { return this.db.prepare(sql).run(...args); }
@@ -220,8 +225,13 @@ export class Store {
     if (!row || (!row.found && Date.now() - row.at > NOT_FOUND_TTL)) return undefined;
     return !!row.found;
   }
-  saveOnline(lang, word, found) {
-    this.#run('INSERT OR REPLACE INTO online VALUES (?, ?, ?, ?)', lang, key(word), found ? 1 : 0, Date.now());
+  onlineSource(lang, word) {
+    return this.#get('SELECT source FROM online WHERE lang = ? AND word = ? AND found = 1', lang, key(word))?.source;
+  }
+
+  saveOnline(lang, word, found, source = null) {
+    this.#run('INSERT OR REPLACE INTO online (lang, word, found, at, source) VALUES (?, ?, ?, ?, ?)',
+      lang, key(word), found ? 1 : 0, Date.now(), source);
   }
 
   close() { this.db.close(); }

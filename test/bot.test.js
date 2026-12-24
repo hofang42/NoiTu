@@ -4,7 +4,7 @@ import { PermissionFlagsBits } from 'discord.js';
 import { Store } from '../src/store.js';
 import { Dictionary } from '../src/dictionary.js';
 import { Game } from '../src/game.js';
-import { command, handleCommand, handleMessage } from '../src/bot.js';
+import { command, handleCommand, handleMessage, handleSource } from '../src/bot.js';
 
 function setup() {
   const store = new Store(':memory:');
@@ -25,7 +25,7 @@ async function cmd(deps, sub, opts = {}, admin = true) {
 async function say(deps, user, content, bot = false) {
   const out = { reactions: [], sent: [], replies: [] };
   await handleMessage({
-    author: { id: user, bot }, inGuild: () => true, channelId: 'c', content,
+    author: { id: user, bot }, inGuild: () => true, channelId: 'c', guildId: 'g', content,
     react: async (e) => out.reactions.push(e), channel: { send: async (m) => out.sent.push(m.content) },
     reply: async (m) => out.replies.push(m.content),
   }, deps.game);
@@ -39,7 +39,7 @@ test('chơi trọn một ván', async () => {
   const d = setup();
   assert.match(await cmd(d, 'batdau', { ngonngu: 'vi' }), /mẩy may/);
   assert.deepEqual(await say(d, 'a', 'may ruir'), { reactions: ['❌'], sent: [], replies: ['Không tìm thấy **may ruir** trong từ điển.'] });
-  assert.deepEqual(await say(d, 'a', 'may rủi'), { reactions: ['✅'], sent: [], replies: [] });
+  assert.deepEqual(await say(d, 'a', 'may rủi'), { reactions: ['✅'], sent: [], replies: ['**may rủi**'] });
   assert.deepEqual(await say(d, 'b', 'rủi ro', true), { reactions: [], sent: [], replies: [] });
   const win = await say(d, 'b', 'rủi ro');
   assert.deepEqual(win.reactions, ['✅']);
@@ -112,8 +112,30 @@ test('emoji động lỗi thì thả emoji thường', async () => {
   await handleMessage({
     author: { id: 'a', bot: false }, inGuild: () => true, channelId: 'c', content: 'may rủi',
     react: async (e) => { seen.push(e); if (e.startsWith('<')) throw new Error('Unknown Emoji'); },
+    reply: async () => {},
   }, d.game, { ok: '<a:noitu_ok:1>', bad: 'x', unsure: 'x' });
   assert.deepEqual(seen, ['<a:noitu_ok:1>', '✅']);
+});
+
+test('nút nguồn mở đúng mục từ online đã lưu, kể cả khi lượt dùng cache', async () => {
+  const d = setup();
+  const url = 'https://en.wiktionary.org/wiki/October#English';
+  d.dict.online = async (_lang, _word, onSource) => { onSource(url); return true; };
+  d.store.startRound('c', 'g', 'en', 'solo');
+  await d.dict.check('g', 'en', 'october');
+  d.dict.online = async () => assert.fail('Không cần tra lại khi đã lưu nguồn');
+  d.dict.add('g', 'en', 'river');
+  let customId, response;
+  await handleMessage({
+    author: { id: 'a', bot: false }, inGuild: () => true, channelId: 'c', guildId: 'g', content: 'October',
+    react: async () => {},
+    reply: async (m) => { [{ custom_id: customId }] = m.components[0].toJSON().components; },
+  }, d.game);
+  await handleSource({
+    isButton: () => true, inGuild: () => true, customId,
+    reply: async (m) => { response = m; },
+  }, d);
+  assert.ok(response.content.includes(url));
 });
 test('xem và xoá từ đã thêm', async () => {
   const d = setup();

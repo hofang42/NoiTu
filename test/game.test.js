@@ -19,6 +19,50 @@ function setup(online = async () => false, path = ':memory:') {
 }
 const play = (game, user, text, ch = 'c') => game.play({ channelId: ch, userId: user, text });
 
+test('tránh xử thắng sớm, lưu đường nối online và nguồn cho lượt kế tiếp', async () => {
+  const { game, store, dict } = setup();
+  const url = 'https://vi.wiktionary.org/wiki/ro%20r%C3%B3';
+  dict.online.findNext = async (lang, first, blocked) => {
+    assert.equal(lang, 'vi');
+    assert.equal(first, 'ro');
+    assert.ok(blocked('rủi ro'));
+    return { word: 'ro ró', url };
+  };
+  store.startRound('c', 'g', 'vi', 'may rủi');
+  assert.equal((await play(game, 'a', 'rủi ro')).result, 'ok');
+  assert.equal(store.onlineSource('vi', 'ro ró'), url);
+  assert.equal(await dict.check('g', 'vi', 'ro ró'), true);
+});
+
+test('lỗi kiểm tra đường nối không làm mất lượt, cộng xu hoặc đếm đuôi hai lần', async () => {
+  const { game, store, dict } = setup();
+  store.startRound('c', 'g', 'en', 'apple');
+  const coins = store.coins('g', 'a');
+  dict.online.findNext = async () => null;
+  assert.partialDeepStrictEqual(await play(game, 'a', 'egg'), { result: 'unsure', reason: 'next' });
+  assert.equal(store.coins('g', 'a'), coins);
+  assert.equal(store.game('c').current, 'apple');
+  assert.equal(store.tailCount('c', 'en', 'egg'), 0);
+  dict.online.findNext = async () => false;
+  assert.equal((await play(game, 'a', 'egg')).result, 'win');
+  assert.equal(store.top('g', 'en')[0].points, 1);
+});
+
+test('mở lại ván trong lúc tìm đường thì bỏ qua lượt cũ', async () => {
+  const { game, store, dict } = setup();
+  store.startRound('c', 'g', 'en', 'apple');
+  dict.online.findNext = async () => {
+    game.stop('c');
+    game.start('c', 'g', 'vi');
+    return false;
+  };
+  const results = await Promise.all([play(game, 'a', 'egg'), play(game, 'b', 'may rủi')]);
+  assert.deepEqual(results, [null, null]);
+  assert.equal(store.game('c').lang, 'vi');
+  assert.deepEqual(store.top('g', 'en'), []);
+  assert.deepEqual(store.top('g', 'vi'), []);
+});
+
 test('nối đúng được tick, điểm +1', async () => {
   const { game, store } = setup();
   assert.equal(game.start('c', 'g', 'vi').word, 'mẩy may');
@@ -152,9 +196,16 @@ test('mở được database cũ chưa có cột turn', () => {
   const dir = mkdtempSync(join(tmpdir(), 'noitu-'));
   const p = join(dir, 'old.db');
   const old = new DatabaseSync(p);
+  old.exec(`CREATE TABLE online (lang TEXT, word TEXT, found INTEGER, at INTEGER, PRIMARY KEY (lang, word)) WITHOUT ROWID;
+    INSERT INTO online VALUES ('en', 'october', 0, ${Date.now()}), ('en', 'yandere', 1, 0), ('vi', 'may xyz', 0, ${Date.now()})`);
   old.exec("CREATE TABLE used (channel_id TEXT NOT NULL, word TEXT NOT NULL, PRIMARY KEY (channel_id, word)) WITHOUT ROWID; INSERT INTO used VALUES ('c', 'may rủi')");
   old.close();
   const store = new Store(p);
+  assert.equal(store.onlineResult('en', 'october'), undefined);
+  assert.equal(store.onlineResult('en', 'yandere'), true);
+  assert.equal(store.onlineResult('vi', 'may xyz'), false);
+  store.saveOnline('en', 'october', true, 'https://en.wiktionary.org/wiki/October#English');
+  assert.equal(store.onlineSource('en', 'October'), 'https://en.wiktionary.org/wiki/October#English');
   assert.equal(store.turnsToWait('c', 'may rủi'), 50);
   store.startRound('c', 'g', 'vi', 'mẩy may');
   assert.equal(store.turnsToWait('c', 'may rủi'), 49);

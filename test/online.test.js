@@ -12,6 +12,46 @@ const fake = (routes) => async (url) => {
 };
 const VI = 'vi.wiktionary.org', EN = 'en.wiktionary.org', API = 'api.dictionaryapi.dev';
 
+function batch(titles, more) {
+  const pages = titles.map(([title, content]) => ({ title, ...wiki(content).body.query.pages[0] }));
+  return { ok: true, status: 200, json: async () => ({
+    batchcomplete: true, query: { pages }, continue: more,
+  }) };
+}
+
+test('tìm đường tiếng Việt qua nhiều trang và hai cách đặt dấu, bỏ từ khóa và sai ngôn ngữ', async () => {
+  const lookup = createLookup({ fetchFn: async (url) => {
+    const params = new URL(url).searchParams;
+    assert.equal(params.has('redirects'), false);
+    if (params.get('gapprefix') === 'hoà ') return batch([['hoà bình', '{{-vie-}}']]);
+    assert.equal(params.get('gapprefix'), 'hòa ');
+    if (!params.has('gapcontinue')) {
+      return batch([['hòa khí', '==English=='], ['hòa bình an', '{{-vie-}}']], { gapcontinue: 'hòa_nhã' });
+    }
+    return batch([['hòa nhã', '{{-vie-}}']]);
+  } });
+  const found = await lookup.findNext('vi', 'hoà', (word) => word === 'hoà bình');
+  assert.equal(found.word, 'hòa nhã');
+  assert.ok(found.url.includes(encodeURIComponent('hòa nhã')));
+});
+
+test('tìm đường tiếng Anh kiểm tra chữ hoa và loại từ không chơi được', async () => {
+  const lookup = createLookup({ fetchFn: async (url) =>
+    new URL(url).searchParams.get('gapprefix') === 'o'
+      ? batch([['o', '==English=='], ['o-k', '==English=='], ['october', '==Dutch==']])
+      : batch([['October', '==English==']]) });
+  assert.deepEqual(await lookup.findNext('en', 'o', () => false),
+    { word: 'october', url: 'https://en.wiktionary.org/wiki/October#English' });
+  assert.equal(await lookup.findNext('en', 'o', () => true), false);
+});
+
+test('phản hồi thiếu dữ liệu không được xem là xác nhận hay phủ nhận từ', async () => {
+  const lookup = createLookup({ fetchFn: fake({
+    [API]: { status: 200, body: {} }, [EN]: { status: 200, body: { query: { pages: [{}] } } },
+  }) });
+  assert.equal(await lookup('en', 'october'), null);
+});
+
 test('vi: có ở bất kỳ nguồn nào là được', async () => {
   assert.equal(await lookupOnline('vi', 'con mèo', fake({ [VI]: wiki('{{-vie-}}\nx'), [EN]: wiki(null) })), true);
   assert.equal(await lookupOnline('vi', 'trà sữa', fake({ [VI]: wiki(null), [EN]: wiki('==Vietnamese==\n') })), true);
@@ -22,6 +62,20 @@ test('vi: trang của ngôn ngữ khác không tính', async () => {
 test('en: 404 là không có', async () => {
   assert.equal(await lookupOnline('en', 'asdf', fake({ [API]: { status: 404 }, [EN]: wiki(null) })), false);
   assert.equal(await lookupOnline('en', 'rizz', fake({ [API]: { status: 404 }, [EN]: wiki('==English==\n') })), true);
+});
+test('en: tra cả tiêu đề viết hoa và trả link mục tiếng Anh đã khớp', async () => {
+  let source;
+  const lookup = createLookup({ fetchFn: async (url) => {
+    const { host, searchParams } = new URL(url);
+    if (host === API) return { status: 404, ok: false };
+    assert.equal(searchParams.get('titles'), 'october|October');
+    const pages = ['october', 'October'].map((title) => ({
+      ...wiki(title === 'October' ? '==English==' : '==Dutch==').body.query.pages[0], title,
+    }));
+    return { status: 200, ok: true, json: async () => ({ query: { pages } }) };
+  } });
+  assert.equal(await lookup('en', 'october', (url) => { source = url; }), true);
+  assert.equal(source, 'https://en.wiktionary.org/wiki/October#English');
 });
 test('nguồn lỗi: null nếu chưa tìm thấy, true nếu nguồn khác có', async () => {
   assert.equal(await lookupOnline('vi', 'x y', fake({ [VI]: { status: 429 }, [EN]: wiki(null) })), null);

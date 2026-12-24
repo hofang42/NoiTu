@@ -40,12 +40,21 @@ export class Dictionary {
 
   /** true | false | null (chưa tra được). */
   async check(guildId, lang, word) {
+    word = key(word);
     if (this.langs[lang].keys.has(key(word)) || this.store.isCustom(guildId, lang, word)) return true;
     const saved = this.store.onlineResult(lang, word);
     if (saved !== undefined) return saved;
-    const found = await this.online(lang, word);
-    if (found !== null) this.store.saveOnline(lang, word, found);
+    let source;
+    const found = await this.online(lang, word, (url) => { source = url; });
+    if (!found && (this.store.onlineResult(lang, word) || this.store.isCustom(guildId, lang, word))) return true;
+    if (found !== null) this.store.saveOnline(lang, word, found, source);
     return found;
+  }
+
+  sourceKind(guildId, lang, word) {
+    if (this.langs[lang].keys.has(key(word))) return 'local';
+    if (this.store.isCustom(guildId, lang, word)) return 'custom';
+    return 'online';
   }
 
   hasNext(guildId, lang, word, isUsed) {
@@ -56,9 +65,36 @@ export class Dictionary {
     );
   }
 
-  randomStart(lang) {
-    const { starts } = this.langs[lang];
-    return starts[Math.floor(Math.random() * starts.length)];
+  async canContinue(guildId, lang, word, isUsed) {
+    if (this.hasNext(guildId, lang, word, isUsed)) return true;
+    if (!this.online.findNext) return false;
+    const match = await this.online.findNext(lang, tail(lang, key(word)), isUsed);
+    if (match) {
+      this.store.saveOnline(lang, match.word, true, match.url);
+      return true;
+    }
+    // Có thể vừa có từ mới từ quản trị viên hoặc kênh khác.
+    return this.hasNext(guildId, lang, word, isUsed) || match;
+  }
+
+  randomStart(lang, guildId, isUsed = () => false) {
+    const { starts, keys } = this.langs[lang];
+    const offset = Math.floor(Math.random() * starts.length);
+    const playable = (word) => {
+      const k = key(word);
+      return !isUsed(k) && this.hasNext(guildId, lang, word, (next) => next === k || isUsed(next));
+    };
+    for (let i = 0; i < starts.length; i++) {
+      const word = starts[(offset + i) % starts.length];
+      if (playable(word)) return word;
+    }
+    // Danh sách mở đầu tiếng Anh ngắn hơn cửa sổ khóa 50 lượt.
+    if (lang === 'en') {
+      for (const word of keys) {
+        if (playable(word)) return word;
+      }
+    }
+    return starts[offset];
   }
 
   add(guildId, lang, word) { this.store.addCustom(guildId, lang, word); }

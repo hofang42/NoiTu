@@ -1,7 +1,6 @@
 import { EN_MIN_LETTERS, parse, key, head, tail } from './text.js';
 import { WIN_COINS } from './economy.js';
 
-const START_TRIES = 50;
 /** Tiếng Anh gần như không bao giờ hết từ, nên chữ cuối nào xuất hiện đủ số lần này thì thắng. */
 export const TAIL_WINS = 10;
 
@@ -15,12 +14,7 @@ export class Game {
 
   start(channelId, guildId, lang) {
     const isUsed = this.#isUsed(channelId);
-    let word;
-    // Từ vừa dùng gần đây vẫn bị khoá qua ván mới, nên tránh mở ván bằng từ đó hoặc bằng ngõ cụt.
-    for (let i = 0; i < START_TRIES; i++) {
-      word = this.dict.randomStart(lang);
-      if (!isUsed(word) && this.dict.hasNext(guildId, lang, word, isUsed)) break;
-    }
+    const word = this.dict.randomStart(lang, guildId, isUsed);
     this.store.startRound(channelId, guildId, lang, word);
     return { word };
   }
@@ -29,6 +23,9 @@ export class Game {
 
   stop(channelId) {
     const existed = !!this.store.game(channelId);
+    const queue = this.#queues.get(channelId);
+    if (queue) queue.cancelled = true;
+    this.#queues.delete(channelId);
     this.store.removeGame(channelId);
     return existed;
   }
@@ -36,11 +33,14 @@ export class Game {
   /** Chấm lần lượt từng tin trong một kênh, để lượt đang tra online không bị lượt sau vượt mặt. */
   play(turn) {
     const { channelId } = turn;
-    const run = (this.#queues.get(channelId) ?? Promise.resolve()).then(() => this.#judge(turn));
+    if (!this.store.game(channelId)) return Promise.resolve(null);
+    const queue = this.#queues.get(channelId) ?? { pending: Promise.resolve(), cancelled: false };
+    const run = queue.pending.then(() => queue.cancelled ? null : this.#judge(turn));
     const settled = run.catch(() => {}).then(() => {
-      if (this.#queues.get(channelId) === settled) this.#queues.delete(channelId);
+      if (this.#queues.get(channelId)?.pending === settled) this.#queues.delete(channelId);
     });
-    this.#queues.set(channelId, settled);
+    queue.pending = settled;
+    this.#queues.set(channelId, queue);
     return run;
   }
 
@@ -65,11 +65,15 @@ export class Game {
     if (known === null) return { result: 'unsure', lang, word };
     if (!known) return bad('unknown');
 
-    this.store.accept(game, word, userId);
-    // Chỉ kênh tiếng Anh có bộ đếm.
-    const reached = lang === 'en' ? this.store.tailCount(channelId, lang, word) : undefined;
+    const reached = lang === 'en' ? this.store.tailCount(channelId, lang, word) + 1 : undefined;
     const byCount = reached >= TAIL_WINS;
-    if (!byCount && this.dict.hasNext(guildId, lang, word, this.#isUsed(channelId))) return { result: 'ok', lang, word, count: reached };
+    // Dự tính trạng thái sau lượt này, chỉ ghi điểm khi đã tra xong.
+    const blocked = (candidate) => candidate === k || this.store.turnsToWait(channelId, candidate) > 1;
+    const canContinue = !byCount && await this.dict.canContinue(guildId, lang, word, blocked);
+    if (this.store.game(channelId)?.round_id !== game.round_id) return null;
+    if (canContinue === null) return { result: 'unsure', reason: 'next', lang, word };
+    this.store.accept(game, word, userId);
+    if (canContinue) return { result: 'ok', lang, word, count: reached };
     this.store.addCoins(guildId, userId, WIN_COINS);
     return { result: 'win', lang, word, count: reached, byCount, next: this.start(channelId, guildId, lang).word };
   }
