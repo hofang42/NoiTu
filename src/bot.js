@@ -33,6 +33,31 @@ const ADMIN = new Set(['themtu', 'xoatu']);
 const SOURCE_PREFIX = 'noitu-source:';
 const QUESTION = '❓';
 const pendingQuestions = new Set();
+const SOURCE_NAMES = {
+  'api.dictionaryapi.dev': 'DictionaryAPI',
+  'en.wiktionary.org': 'Wiktionary EN',
+  'vi.wiktionary.org': 'Wiktionary VI',
+};
+
+function definitionLines(entries) {
+  const senses = new Map();
+  const count = Math.max(...entries.map(({ definitions }) => definitions.length));
+  // Xét nghĩa theo thứ tự của từng nguồn để nguồn nào cũng có cơ hội xuất hiện.
+  for (let i = 0; i < count; i++) {
+    for (const { url, definitions } of entries) {
+      const text = definitions[i]?.replace(/\s+/g, ' ').trim();
+      if (!text) continue;
+      const normalized = text.normalize('NFC').toLowerCase().replace(/[.!?]+$/, '');
+      if (!senses.has(normalized)) senses.set(normalized, { text, urls: new Set() });
+      senses.get(normalized).urls.add(url);
+    }
+  }
+  return [...senses.values()].slice(0, 4).map(({ text, urls }) => {
+    const excerpt = text.length > 220 ? text.slice(0, 217) + '…' : text;
+    const links = [...urls].map((url) => `[${SOURCE_NAMES[new URL(url).hostname]}](<${url}>)`);
+    return `- ${escapeMarkdown(excerpt)}\n  ${links.join(' · ')}`;
+  });
+}
 
 function sourceButton(lang, kind, word) {
   return new ActionRowBuilder().addComponents(new ButtonBuilder()
@@ -104,16 +129,13 @@ export async function handleQuestion(reaction, user, deps) {
     const { lang, word } = source;
     const vi = lang === 'vi';
     const preferred = deps.store.onlineSource(lang, word);
-    const entry = await deps.dict.online.definition(lang, word, preferred);
+    const entries = await deps.dict.online.definitions(lang, word, preferred);
     const lines = [`**${escapeMarkdown(word)}**`];
-    if (entry) {
-      const definitions = [...new Set(entry.definitions)].slice(0, 2);
-      for (const definition of definitions) {
-        const excerpt = definition.length > 220 ? definition.slice(0, 217) + '…' : definition;
-        lines.push(`- ${escapeMarkdown(excerpt.replace(/\s+/g, ' '))}`);
+    if (entries.length) {
+      for (const line of definitionLines(entries)) {
+        if (lines.join('\n').length + line.length + 1 > 2000) break;
+        lines.push(line);
       }
-      const label = entry.url.includes('api.dictionaryapi.dev') ? 'DictionaryAPI' : 'Wiktionary';
-      lines.push(`[${vi ? 'Nguồn' : 'Source'} · ${label}](<${entry.url}>)`);
     } else {
       lines.push(vi ? 'Chưa lấy được định nghĩa từ nguồn trực tuyến.' : 'No definition available from the online sources.');
       const wiki = vi ? 'vi.wiktionary.org' : 'en.wiktionary.org';

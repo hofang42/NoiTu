@@ -128,9 +128,13 @@ test('reaction gửi nghĩa và trích dẫn bằng một reply dưới từ đ�
   d.store.startRound('c', 'g', 'en', 'solo');
   await d.dict.check('g', 'en', 'october');
   d.dict.online = async () => assert.fail('Không cần tra lại khi đã lưu nguồn');
-  d.dict.online.definition = async (lang, word, preferred) => {
+  const apiUrl = 'https://api.dictionaryapi.dev/api/v2/entries/en/october';
+  d.dict.online.definitions = async (lang, word, preferred) => {
     assert.deepEqual([lang, word, preferred], ['en', 'october', url]);
-    return { url, definitions: ['The tenth month of the Gregorian calendar.'] };
+    return [
+      { url, definitions: ['The tenth month of the Gregorian calendar.', 'A type of ale.'] },
+      { url: apiUrl, definitions: ['the tenth month of the Gregorian calendar'] },
+    ];
   };
   d.dict.add('g', 'en', 'river');
   const replies = [];
@@ -147,7 +151,9 @@ test('reaction gửi nghĩa và trích dẫn bằng một reply dưới từ đ�
   await handleQuestion(reaction, user, d);
   assert.equal(replies.length, 1);
   assert.match(replies[0].content, /The tenth month/);
-  assert.ok(replies[0].content.includes(`[Source · Wiktionary](<${url}>)`));
+  assert.equal(replies[0].content.match(/tenth month/gi).length, 1);
+  assert.ok(replies[0].content.includes(`[Wiktionary EN](<${url}>) · [DictionaryAPI](<${apiUrl}>)`));
+  assert.match(replies[0].content, /A type of ale/);
   assert.equal(replies[0].allowedMentions.repliedUser, false);
 });
 test('xem và xoá từ đã thêm', async () => {

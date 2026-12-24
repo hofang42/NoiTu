@@ -147,14 +147,16 @@ export function createLookup({ fetchFn = fetch, now = Date.now } = {}) {
     return true;
   }
 
-  lookupOnline.definition = (lang, word, preferredUrl) => {
+  lookupOnline.definitions = async (lang, word, preferredUrl) => {
     const sources = [...SOURCES[lang]];
     const preferred = sources.findIndex(({ host }) => preferredUrl?.startsWith(`https://${host}/`));
     if (preferred > 0) sources.unshift(...sources.splice(preferred, 1));
-    return search(sources, async ({ find }, request) => {
-      const entry = await find(lang, key(word), request, true);
+    const normalized = key(word);
+    const entries = await Promise.all(sources.map((source) => search([source], async ({ find }, request) => {
+      const entry = await find(lang, normalized, request, true);
       return entry?.definitions?.length ? entry : undefined;
-    });
+    })));
+    return entries.filter(Boolean);
   };
 
   lookupOnline.findNext = async (lang, first, isUsed) => {

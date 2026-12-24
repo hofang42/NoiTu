@@ -14,14 +14,23 @@ const VI = 'vi.wiktionary.org', EN = 'en.wiktionary.org', API = 'api.dictionarya
 
 test('đọc nghĩa và trả link đúng ngôn ngữ trên Wiktionary', async () => {
   const vi = '{{-vie-}}\n{{-pron-}}\n{{-dfn-}}\n# [[May]] theo [[kích thước]].\n#: ví dụ';
-  assert.deepEqual(await createLookup({ fetchFn: fake({ [VI]: wiki(vi) }) }).definition('vi', 'may đo'), {
+  assert.deepEqual(await createLookup({ fetchFn: fake({ [VI]: wiki(vi), [EN]: wiki(null) }) }).definitions('vi', 'may đo'), [{
     url: 'https://vi.wiktionary.org/wiki/may%20%C4%91o', definitions: ['May theo kích thước.'],
-  });
+  }]);
   const en = '==English==\n===Noun===\n# The name of the letter [[Г]].\n==Swedish==\n===Verb===\n# Give.';
-  assert.deepEqual(await createLookup({ fetchFn: fake({ [EN]: wiki(en) }) })
-    .definition('en', 'ge', 'https://en.wiktionary.org/wiki/ge#English'), {
+  assert.deepEqual(await createLookup({ fetchFn: fake({ [EN]: wiki(en), [API]: { status: 429 } }) })
+    .definitions('en', 'ge', 'https://en.wiktionary.org/wiki/ge#English'), [{
     url: 'https://en.wiktionary.org/wiki/ge#English', definitions: ['The name of the letter Г.'],
-  });
+  }]);
+});
+
+test('lấy nghĩa từ cả hai nguồn kể cả khi nguồn ưu tiên đã trả kết quả', async () => {
+  const api = [{ word: 'err', meanings: [{ partOfSpeech: 'verb', definitions: [{ definition: 'To sin.' }] }] }];
+  const online = createLookup({ fetchFn: fake({
+    [API]: { status: 200, body: api }, [EN]: wiki('==English==\n===Verb===\n# To sin.\n# To stray.'),
+  }) });
+  const entries = await online.definitions('en', 'err', 'https://en.wiktionary.org/wiki/err#English');
+  assert.deepEqual(entries.map(({ definitions }) => definitions), [['To sin.', 'To stray.'], ['To sin.']]);
 });
 
 function batch(titles, more) {
