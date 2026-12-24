@@ -4,7 +4,9 @@ Nhắn từ vào kênh, bot thả dấu tick xanh (động) nếu đúng, dấu 
 
 Từ đã dùng bị khoá trong 50 lượt đúng tiếp theo của kênh (tính cả qua ván mới), sau đó dùng lại được. Hết từ nối được thì người vừa nối thắng.
 
-Khi hết lựa chọn trong dữ liệu có sẵn, từ server thêm và kết quả đã lưu, bot tìm thêm trên Wiktionary theo tiếng cuối hoặc chữ cái cuối. Nếu gặp lỗi và chưa xác định được đường nối, bot báo ⚠️ và chờ người chơi gửi lại trước khi tính điểm. Bấm `?` trên phản hồi để xem riêng nguồn tra từ.
+Khi hết lựa chọn trong dữ liệu có sẵn, từ server thêm và kết quả đã lưu, bot tìm thêm trên Wiktionary theo tiếng cuối hoặc chữ cái cuối. Nếu gặp lỗi và chưa xác định được đường nối, bot báo ⚠️ và chờ người chơi gửi lại trước khi tính điểm.
+
+Bấm reaction ❓ ngay dưới từ đúng để nhận tin nhắn riêng giải thích nguồn chấm từ. Nếu bạn khóa tin nhắn riêng, bot gửi nút `?` trong kênh để bạn xem nguồn. Khi tra online tiếng Anh, bot loại các mục chỉ có tên riêng, trừ tên tháng và ngày trong tuần.
 
 Kênh tiếng Anh có thêm luật: mỗi ván đếm số từ kết thúc bằng từng chữ cái (tính cả từ mở đầu), ai nối từ làm một chữ đạt 10 lần thì thắng. Bot thả số đếm ngay sau tick.
 
@@ -55,6 +57,8 @@ Mỗi ngày mỗi người **cho tối đa 100.000 xu** và **nhận tối đa 1
 Hình con vật vẽ bằng `python scripts/build-animals.py` (cần Pillow), bot tự tải lên làm emoji của ứng dụng.
 
 ## Chạy 24/7
+
+Trên máy quản trị, quy trình triển khai Oracle nằm trong `noitu-deploy.md` tại thư mục do `git rev-parse --git-common-dir` trả về.
 
 Bot chỉ chấm khi đang chạy. Có thể để trên VPS bằng Docker:
 

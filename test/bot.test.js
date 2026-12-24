@@ -4,7 +4,7 @@ import { PermissionFlagsBits } from 'discord.js';
 import { Store } from '../src/store.js';
 import { Dictionary } from '../src/dictionary.js';
 import { Game } from '../src/game.js';
-import { command, handleCommand, handleMessage, handleSource } from '../src/bot.js';
+import { command, handleCommand, handleMessage, handleQuestion, handleSource } from '../src/bot.js';
 
 function setup() {
   const store = new Store(':memory:');
@@ -25,6 +25,7 @@ async function cmd(deps, sub, opts = {}, admin = true) {
 async function say(deps, user, content, bot = false) {
   const out = { reactions: [], sent: [], replies: [] };
   await handleMessage({
+    id: crypto.randomUUID(),
     author: { id: user, bot }, inGuild: () => true, channelId: 'c', guildId: 'g', content,
     react: async (e) => out.reactions.push(e), channel: { send: async (m) => out.sent.push(m.content) },
     reply: async (m) => out.replies.push(m.content),
@@ -39,10 +40,10 @@ test('chơi trọn một ván', async () => {
   const d = setup();
   assert.match(await cmd(d, 'batdau', { ngonngu: 'vi' }), /mẩy may/);
   assert.deepEqual(await say(d, 'a', 'may ruir'), { reactions: ['❌'], sent: [], replies: ['Không tìm thấy **may ruir** trong từ điển.'] });
-  assert.deepEqual(await say(d, 'a', 'may rủi'), { reactions: ['✅'], sent: [], replies: ['**may rủi**'] });
+  assert.deepEqual(await say(d, 'a', 'may rủi'), { reactions: ['✅', '❓'], sent: [], replies: [] });
   assert.deepEqual(await say(d, 'b', 'rủi ro', true), { reactions: [], sent: [], replies: [] });
   const win = await say(d, 'b', 'rủi ro');
-  assert.deepEqual(win.reactions, ['✅']);
+  assert.deepEqual(win.reactions, ['✅', '❓']);
   assert.match(win.sent[0], /<@b> thắng[\s\S]*mẩy may/);
   assert.match(await cmd(d, 'bxh'), /<@a>: 1 điểm/);
   assert.match(await cmd(d, 'batdau', { ngonngu: 'en' }), /đang có ván/);
@@ -63,7 +64,7 @@ test('thêm từ rồi nối được ngay', async () => {
   assert.deepEqual((await say(d, 'a', 'may đo')).reactions, ['❌']);
   assert.match(await cmd(d, 'themtu', { tu: 'một' }), /2 tiếng/);
   await cmd(d, 'themtu', { tu: 'May đo' });
-  assert.deepEqual((await say(d, 'a', 'may đo')).reactions, ['✅']);
+  assert.deepEqual((await say(d, 'a', 'may đo')).reactions, ['✅', '❓']);
 });
 test('thả reaction lỗi vẫn báo người thắng và từ mới', async () => {
   const d = setup();
@@ -71,6 +72,7 @@ test('thả reaction lỗi vẫn báo người thắng và từ mới', async ()
   await say(d, 'a', 'may rủi');
   const sent = [];
   await handleMessage({
+    id: crypto.randomUUID(),
     author: { id: 'b', bot: false }, inGuild: () => true, channelId: 'c', content: 'rủi ro',
     react: async () => { throw new Error('Unknown Message'); }, channel: { send: async (m) => sent.push(m.content) },
   }, d.game);
@@ -82,11 +84,12 @@ test('thả emoji động theo kết quả, thắng dùng chung tick', async () 
   const seen = [];
   for (const [id, content] of [['a', 'may xyz'], ['a', 'may rủi'], ['b', 'rủi ro']]) {
     await handleMessage({
+      id: crypto.randomUUID(),
       author: { id, bot: false }, inGuild: () => true, channelId: 'c', content,
       react: async (e) => seen.push(e), channel: { send: async () => {} }, reply: async () => {},
     }, d.game, { ok: '1', bad: '2', unsure: '3' });
   }
-  assert.deepEqual(seen, ['2', '1', '1']);
+  assert.deepEqual(seen, ['2', '1', '❓', '1', '❓']);
 });
 test('sai thì trả lời đúng lý do, theo ngôn ngữ của kênh', async () => {
   const d = setup();
@@ -110,11 +113,12 @@ test('emoji động lỗi thì thả emoji thường', async () => {
   await cmd(d, 'batdau', { ngonngu: 'vi' });
   const seen = [];
   await handleMessage({
+    id: crypto.randomUUID(),
     author: { id: 'a', bot: false }, inGuild: () => true, channelId: 'c', content: 'may rủi',
     react: async (e) => { seen.push(e); if (e.startsWith('<')) throw new Error('Unknown Emoji'); },
     reply: async () => {},
   }, d.game, { ok: '<a:noitu_ok:1>', bad: 'x', unsure: 'x' });
-  assert.deepEqual(seen, ['<a:noitu_ok:1>', '✅']);
+  assert.deepEqual(seen, ['<a:noitu_ok:1>', '✅', '❓']);
 });
 
 test('nút nguồn mở đúng mục từ online đã lưu, kể cả khi lượt dùng cache', async () => {
@@ -125,16 +129,22 @@ test('nút nguồn mở đúng mục từ online đã lưu, kể cả khi lượ
   await d.dict.check('g', 'en', 'october');
   d.dict.online = async () => assert.fail('Không cần tra lại khi đã lưu nguồn');
   d.dict.add('g', 'en', 'river');
-  let customId, response;
+  let response;
   await handleMessage({
-    author: { id: 'a', bot: false }, inGuild: () => true, channelId: 'c', guildId: 'g', content: 'October',
+    id: 'oct', author: { id: 'a', bot: false }, inGuild: () => true, channelId: 'c', guildId: 'g', content: 'October',
     react: async () => {},
-    reply: async (m) => { [{ custom_id: customId }] = m.components[0].toJSON().components; },
   }, d.game);
-  await handleSource({
-    isButton: () => true, inGuild: () => true, customId,
-    reply: async (m) => { response = m; },
-  }, d);
+  const reaction = { emoji: { name: '❓' }, message: { id: 'oct' } };
+  const user = { send: async (payload) => { response = payload; } };
+  await handleQuestion(reaction, { ...user, bot: true }, d);
+  await handleQuestion({ ...reaction, message: { id: 'other' } }, user, d);
+  assert.equal(response, undefined);
+  await handleQuestion(reaction, user, d);
+  assert.ok(response.content.includes(url));
+  let customId;
+  reaction.message.reply = async (m) => { customId = m.components[0].toJSON().components[0].custom_id; };
+  await handleQuestion(reaction, { send: async () => { throw Object.assign(new Error(), { code: 50007 }); } }, d);
+  await handleSource({ isButton: () => true, inGuild: () => true, customId, reply: async (m) => { response = m; } }, d);
   assert.ok(response.content.includes(url));
 });
 test('xem và xoá từ đã thêm', async () => {
@@ -163,14 +173,14 @@ test('kênh tiếng anh thả số sau tick, sai thì không thả số, đủ 1
   d.dict.online = async () => true;
   d.dict.add('g', 'en', 'earth'); // để ván không hết từ sớm
   d.store.startRound('c', 'g', 'en', 'apple');
-  assert.deepEqual((await say(d, 'a', 'eagle')).reactions, ['✅', '2️⃣']);
+  assert.deepEqual((await say(d, 'a', 'eagle')).reactions, ['✅', '2️⃣', '❓']);
   assert.deepEqual((await say(d, 'b', 'dog')).reactions, ['❌']);
   for (let i = 3; i <= 8; i++) await say(d, `u${i}`, `e${'x'.repeat(i)}e`);
   const ninth = await say(d, 'y', 'eye');
-  assert.deepEqual(ninth.reactions, ['✅', '9️⃣']);
+  assert.deepEqual(ninth.reactions, ['✅', '9️⃣', '❓']);
   assert.match(ninth.sent[0], /\*\*E\*\*: 9\/10/);
   const win = await say(d, 'z', 'ease');
-  assert.deepEqual(win.reactions, ['✅', '🔟']);
+  assert.deepEqual(win.reactions, ['✅', '🔟', '❓']);
   assert.equal(win.sent.length, 1);
   assert.match(win.sent[0], /10th word ending in \*\*E\*\*\. <@z> wins![\s\S]*New round: \*\*/);
 });
@@ -180,6 +190,7 @@ test('dừng ván ngay sau khi thắng thì không báo ván mới', async () =>
   await say(d, 'a', 'may rủi');
   const sent = [];
   await handleMessage({
+    id: crypto.randomUUID(),
     author: { id: 'b', bot: false }, inGuild: () => true, channelId: 'c', content: 'rủi ro',
     react: async () => { d.game.stop('c'); }, channel: { send: async (m) => sent.push(m.content) },
   }, d.game);

@@ -39,7 +39,7 @@ test('tìm đường tiếng Anh kiểm tra chữ hoa và loại từ không ch�
   const lookup = createLookup({ fetchFn: async (url) =>
     new URL(url).searchParams.get('gapprefix') === 'o'
       ? batch([['o', '==English=='], ['o-k', '==English=='], ['october', '==Dutch==']])
-      : batch([['October', '==English==']]) });
+      : batch([['October', '==English==\n===Proper noun===\n# A month']]) });
   assert.deepEqual(await lookup.findNext('en', 'o', () => false),
     { word: 'october', url: 'https://en.wiktionary.org/wiki/October#English' });
   assert.equal(await lookup.findNext('en', 'o', () => true), false);
@@ -61,7 +61,7 @@ test('vi: trang của ngôn ngữ khác không tính', async () => {
 });
 test('en: 404 là không có', async () => {
   assert.equal(await lookupOnline('en', 'asdf', fake({ [API]: { status: 404 }, [EN]: wiki(null) })), false);
-  assert.equal(await lookupOnline('en', 'rizz', fake({ [API]: { status: 404 }, [EN]: wiki('==English==\n') })), true);
+  assert.equal(await lookupOnline('en', 'rizz', fake({ [API]: { status: 404 }, [EN]: wiki('==English==\n===Noun===\n# Charm') })), true);
 });
 test('en: tra cả tiêu đề viết hoa và trả link mục tiếng Anh đã khớp', async () => {
   let source;
@@ -70,12 +70,23 @@ test('en: tra cả tiêu đề viết hoa và trả link mục tiếng Anh đã 
     if (host === API) return { status: 404, ok: false };
     assert.equal(searchParams.get('titles'), 'october|October');
     const pages = ['october', 'October'].map((title) => ({
-      ...wiki(title === 'October' ? '==English==' : '==Dutch==').body.query.pages[0], title,
+      ...wiki(title === 'October' ? '==English==\n===Proper noun===\n# A month' : '==Dutch==').body.query.pages[0], title,
     }));
     return { status: 200, ok: true, json: async () => ({ query: { pages } }) };
   } });
   assert.equal(await lookup('en', 'october', (url) => { source = url; }), true);
   assert.equal(source, 'https://en.wiktionary.org/wiki/October#English');
+});
+test('Ek chỉ là họ, bỏ cả khi tìm đường, vẫn chấp nhận từ có thêm nghĩa thường', async () => {
+  const surname = '==English==\n===Proper noun===\n# A surname\n==Swedish==\n===Noun===\n# Oak';
+  const lookup = createLookup({ fetchFn: async (url) => {
+    if (new URL(url).host === API) return { status: 404 };
+    return batch([['Ek', surname]]);
+  } });
+  assert.equal(await lookup('en', 'ek'), false);
+  assert.equal(await lookup.findNext('en', 'e', () => false), false);
+  const mixed = '==English==\n===Proper noun===\n# A surname\n===Noun===\n# A flower';
+  assert.equal(await lookupOnline('en', 'rose', fake({ [API]: { status: 404 }, [EN]: wiki(mixed) })), true);
 });
 test('nguồn lỗi: null nếu chưa tìm thấy, true nếu nguồn khác có', async () => {
   assert.equal(await lookupOnline('vi', 'x y', fake({ [VI]: { status: 429 }, [EN]: wiki(null) })), null);

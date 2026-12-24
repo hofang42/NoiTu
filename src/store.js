@@ -40,6 +40,9 @@ export class Store {
       CREATE TABLE IF NOT EXISTS online (
         lang TEXT NOT NULL, word TEXT NOT NULL, found INTEGER NOT NULL, at INTEGER NOT NULL,
         PRIMARY KEY (lang, word)) WITHOUT ROWID;
+      CREATE TABLE IF NOT EXISTS turn_sources (
+        message_id TEXT PRIMARY KEY, lang TEXT NOT NULL, word TEXT NOT NULL, kind TEXT NOT NULL
+      ) WITHOUT ROWID;
     `);
     // Database tạo trước khi có luật 50 lượt chưa có cột này.
     if (!this.#all('PRAGMA table_info(used)').some((c) => c.name === 'turn')) {
@@ -48,6 +51,10 @@ export class Store {
     this.#transaction(() => {
       if (!this.#all('PRAGMA table_info(online)').some((c) => c.name === 'source')) {
         this.db.exec("ALTER TABLE online ADD COLUMN source TEXT; DELETE FROM online WHERE lang = 'en' AND found = 0");
+      }
+      // Chấm lại các mục tiếng Anh từng được nhận chỉ dựa vào tiêu đề ngôn ngữ.
+      if (this.#get('PRAGMA user_version').user_version < 1) {
+        this.db.exec("DELETE FROM online WHERE lang = 'en' AND found = 1; PRAGMA user_version = 1");
       }
     });
   }
@@ -61,6 +68,12 @@ export class Store {
   }
 
   game(channelId) { return this.#get('SELECT * FROM games WHERE channel_id = ?', channelId); }
+  saveTurnSource(messageId, lang, word, kind) {
+    this.#run('INSERT OR IGNORE INTO turn_sources VALUES (?, ?, ?, ?)', messageId, lang, word, kind);
+  }
+  turnSource(messageId) {
+    return this.#get('SELECT lang, word, kind FROM turn_sources WHERE message_id = ?', messageId);
+  }
   #lastTurn(channelId) {
     return this.#get('SELECT COALESCE(MAX(turn), 0) AS turn FROM used WHERE channel_id = ?', channelId).turn;
   }

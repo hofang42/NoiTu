@@ -202,14 +202,19 @@ test('mở được database cũ chưa có cột turn', () => {
   old.close();
   const store = new Store(p);
   assert.equal(store.onlineResult('en', 'october'), undefined);
-  assert.equal(store.onlineResult('en', 'yandere'), true);
+  assert.equal(store.onlineResult('en', 'yandere'), undefined);
   assert.equal(store.onlineResult('vi', 'may xyz'), false);
   store.saveOnline('en', 'october', true, 'https://en.wiktionary.org/wiki/October#English');
   assert.equal(store.onlineSource('en', 'October'), 'https://en.wiktionary.org/wiki/October#English');
   assert.equal(store.turnsToWait('c', 'may rủi'), 50);
   store.startRound('c', 'g', 'vi', 'mẩy may');
   assert.equal(store.turnsToWait('c', 'may rủi'), 49);
+  store.saveTurnSource('message', 'en', 'october', 'online');
   store.close();
+  const reopened = new Store(p);
+  assert.equal(reopened.onlineResult('en', 'october'), true);
+  assert.equal(reopened.turnSource('message').word, 'october');
+  reopened.close();
   rmSync(dir, { recursive: true });
 });
 test('tiếng anh: chữ cuối xuất hiện lần thứ 10 thì thắng, ván mới đếm lại', async () => {

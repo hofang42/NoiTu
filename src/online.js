@@ -8,6 +8,23 @@ const SECTION = {
 };
 
 const DEFAULT_PAUSE = 30;
+const CALENDAR = new Set([
+  'january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december',
+  'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday',
+]);
+
+function playableEnglish(content, title = '') {
+  const start = SECTION['en.wiktionary.org'].en.exec(content);
+  if (!start) return false;
+  const english = content.slice(start.index + start[0].length).split(/^==[^=\n]+==[ \t]*$/m)[0];
+  const sections = english.split(/^={3,}\s*([^=\n]+?)\s*={3,}[ \t]*$/m);
+  for (let i = 1; i < sections.length; i += 2) {
+    const pos = sections[i].trim().toLowerCase();
+    if (pos === 'proper noun' && !CALENDAR.has(title.toLowerCase())) continue;
+    if (/^#(?![#:*])\s*\S/m.test(sections[i + 1])) return true;
+  }
+  return false;
+}
 const WIKI_QUERY = {
   action: 'query', prop: 'revisions', rvprop: 'content', rvslots: 'main',
   format: 'json', formatversion: '2',
@@ -22,7 +39,7 @@ function matches(host, lang, page) {
   if (page.missing || page.invalid) return false;
   const content = page.revisions?.[0]?.slots?.main?.content;
   if (typeof content !== 'string') throw new Error('Thiếu nội dung mục từ');
-  return SECTION[host][lang].test(content);
+  return lang === 'en' ? playableEnglish(content, page.title) : SECTION[host][lang].test(content);
 }
 
 async function wikiQuery(host, request, options) {
@@ -49,10 +66,12 @@ const dictionaryApi = { host: 'api.dictionaryapi.dev', async find(_lang, word, r
   const res = await request(url);
   if (res.status === 404) return;
   const entries = await res.json();
-  if (!Array.isArray(entries) || !entries.some((entry) =>
-    entry.word?.toLowerCase() === word && entry.meanings?.some((meaning) => meaning.definitions?.length))) {
+  const matches = Array.isArray(entries) && entries.filter((entry) => entry.word?.toLowerCase() === word);
+  const meanings = matches && matches.flatMap((entry) => entry.meanings ?? []).filter((meaning) => meaning.definitions?.length);
+  if (!meanings?.length) {
     throw new Error('Thiếu định nghĩa phù hợp');
   }
+  if (!CALENDAR.has(word) && meanings.every((m) => /^proper noun$/i.test(m.partOfSpeech))) return;
   return url;
 } };
 
