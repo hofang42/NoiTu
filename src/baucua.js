@@ -33,8 +33,8 @@ export class BauCua {
   roundMs = ROUND_MS;
 
   constructor({ store, post, edit, emoji = () => null, roll = randomInt, now = Date.now,
-    setTimer = setTimeout, clearTimer = clearTimeout, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
-    Object.assign(this, { store, post, edit, emoji, roll, now, setTimer, clearTimer, sleep });
+    setTimer = setTimeout, clearTimer = clearTimeout, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), track = (showing) => showing }) {
+    Object.assign(this, { store, post, edit, emoji, roll, now, setTimer, clearTimer, sleep, track });
   }
 
   /** Một viên: con vật ngẫu nhiên. */
@@ -92,7 +92,7 @@ export class BauCua {
     this.clearTimer(this.#timers.get(channelId));
     this.#timers.set(channelId, this.setTimer(() => {
       this.#timers.delete(channelId);
-      this.settle(channelId).catch((e) => console.error('Lỗi kết thúc ván cược:', this.kind, e));
+      this.track(this.settle(channelId)).catch((e) => console.error('Lỗi kết thúc ván cược:', this.kind, e));
     }, Math.max(0, endsAt - this.now())));
   }
 

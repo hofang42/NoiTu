@@ -21,6 +21,7 @@ const client = createBot({ game, store, dict });
 
 for (const signal of ['SIGINT', 'SIGTERM']) {
   process.once(signal, async () => {
+    await client.finish(); // lật nốt kết quả đang mở dở
     await client.destroy();
     store.close();
     process.exit(0);

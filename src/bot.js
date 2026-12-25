@@ -9,6 +9,7 @@ import { TAIXIU, TaiXiu } from './taixiu.js';
 import { RACE, Race } from './race.js';
 import { AUCTION_PREFIX, Auction } from './auction.js';
 import { BALLOON_PREFIX, Balloon } from './balloon.js';
+import { Pace } from './pace.js';
 import { Pot } from './pot.js';
 import { COIN, GIFT_DAILY, giftReply, parseAmount } from './economy.js';
 import { EN_T, VI, speak } from './lang.js';
@@ -474,16 +475,18 @@ export function createBot(deps) {
   const post = async (id, msg) => (await (await channel(id)).send(msg)).id;
   const edit = async (id, messageId, msg) => { await (await channel(id)).messages.edit(messageId, msg); };
   const { store, dict } = deps;
-  const baucua = new BauCua({ store, emoji: (id) => animals[id] ?? null, post, edit });
-  const taixiu = new TaiXiu({ store, emoji: (id) => dice[id] ?? animals[id] ?? null, post, edit });
-  const race = new Race({ store, post, edit });
+  const pace = new Pace();
+  const { sleep, track } = pace;
+  const baucua = new BauCua({ store, emoji: (id) => animals[id] ?? null, post, edit, sleep, track });
+  const taixiu = new TaiXiu({ store, emoji: (id) => dice[id] ?? animals[id] ?? null, post, edit, sleep, track });
+  const race = new Race({ store, post, edit, sleep, track });
   const progress = new Progress(store);
   const pot = new Pot({ store, progress });
   pot.refundAll(); // ván bị cắt ngang ở lần chạy trước
   const hunting = new Hunting({ progress });
   const all = {
     ...deps, baucua, taixiu, race, progress, hunting,
-    auction: new Auction({ store, progress, pot, post, edit }),
+    auction: new Auction({ store, progress, pot, post, edit, sleep, track }),
     balloon: new Balloon({ store, progress, pot, post, edit }),
     fishing: new Fishing({ progress }),
     vtv: new VuaTiengViet({ store, progress, dict, post }),
@@ -525,6 +528,7 @@ export function createBot(deps) {
   });
   client.on(Events.InteractionCreate, (i) => Promise.all([handleCommand(i, all), handleEconomy(i, all), handleSource(i, all), handleGames(i, all)])
     .catch((e) => { console.error('Lỗi xử lý lệnh:', e); return apologize(i, store); }));
+  client.finish = () => pace.finish(); // gọi trước khi tắt bot
   client.on(Events.Error, (e) => console.error('Lỗi kết nối:', e));
   return client;
 }

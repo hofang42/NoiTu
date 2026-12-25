@@ -54,8 +54,8 @@ export class Auction {
   #serial = 0;
 
   constructor({ store, progress, pot, post, edit, roll = randomInt, now = Date.now, setTimer = setTimeout, clearTimer = clearTimeout,
-    sleep = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
-    Object.assign(this, { store, progress, pot, post, edit, roll, now, setTimer, clearTimer, sleep });
+    sleep = (ms) => new Promise((r) => setTimeout(r, ms)), track = (showing) => showing }) {
+    Object.assign(this, { store, progress, pot, post, edit, roll, now, setTimer, clearTimer, sleep, track });
   }
 
   /** false nếu kênh đang có phiên. */
@@ -107,7 +107,7 @@ export class Auction {
   }
   async #tick(sale) {
     if (!this.#live(sale)) return;
-    if (sale.calls >= CALLS.length) return this.#sell(sale);
+    if (sale.calls >= CALLS.length) return this.track(this.#sell(sale));
     sale.calls++;
     this.#schedule(sale); // hẹn trước khi gửi tin, để Discord chậm cũng không kéo dài phiên
     await sale.board.draw();
