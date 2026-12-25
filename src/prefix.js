@@ -12,6 +12,7 @@ import { MIN_PLAYERS } from './werewolf.js';
 
 export const PREFIX = 'hb';
 
+/** Bot chỉ giới thiệu tên tiếng Anh (trừ tên trò: vtv, bc, tx). Tên tiếng Việt giữ lại cho người đã quen gõ. */
 const ALIASES = {
   help: ['help', 'trogiup', 'lenh'],
   daily: ['daily', 'diemdanh'],
@@ -59,24 +60,24 @@ export function parseCommand(text) {
 
 const help = (t) => [
   t('**Xu và nhiệm vụ**'),
-  t('`hbdaily` điểm danh nhận xu và hộp quà · `hbnv` nhiệm vụ trong ngày'),
-  t('`hbvi` xem xu · `hbtop` ai nhiều xu nhất · `hbcho @bạn 5k` cho xu'),
+  t('`hbdaily` điểm danh nhận xu và hộp quà · `hbquest` nhiệm vụ trong ngày'),
+  t('`hbcash` xem xu · `hbtop` ai nhiều xu nhất · `hbgive @bạn 5k` cho xu'),
   t('\n**Trò chơi chung**'),
-  t`\`hbvtv\` Vua Tiếng Việt · \`hbvtv 5\` trận nhiều câu (tối đa ${VTV_ROUNDS_MAX}) · \`hbvtv dung\``,
-  t`\`hbbc\` bầu cua · \`hbtx\` tài xỉu · \`hbmasoi\` Ma Sói, từ ${MIN_PLAYERS} người · \`hbmasoi dung\``,
-  t('`/noitu batdau` nối từ'),
+  t`\`hbvtv\` Vua Tiếng Việt · \`hbvtv 5\` trận nhiều câu (tối đa ${VTV_ROUNDS_MAX}) · \`hbvtv stop\``,
+  t`\`hbbc\` bầu cua · \`hbtx\` tài xỉu · \`hbwerewolf\` Ma Sói, từ ${MIN_PLAYERS} người · \`hbwerewolf stop\``,
+  t('`/noitu start` nối từ'),
   t('`hblang en` đổi ngôn ngữ của server · `hblang me en` chỉ đổi cho mình bạn'),
   t('\n**🎣 Câu cá**'),
-  t('`hbcau` quăng câu · `hbtui` túi cá · `hbban` bán hết cá'),
-  t('`hbdi` xem và đổi vùng câu · `hbcan` cần câu, `hbcan nang` để nâng'),
-  t('`hbmua` cửa hàng mồi · `hbmoi giun` móc mồi · `hbmoi bo` tháo mồi'),
-  t('`hbso` sổ cá · `hbkyluc` cá nặng nhất server'),
+  t('`hbfish` quăng câu · `hbinv` túi cá · `hbsell` bán hết cá'),
+  t('`hbgo` xem và đổi vùng câu · `hbrod` cần câu, `hbrod up` để nâng'),
+  t('`hbshop` cửa hàng mồi · `hbbait worm` móc mồi · `hbbait none` tháo mồi'),
+  t('`hbdex` sổ cá · `hbrecord` cá nặng nhất server'),
   t('\n**🏹 Săn thú**'),
-  t('`hbsan` đi săn · `hbmo` mở hộp quà lấy ngọc · `hbthu` bộ sưu tập · `hbtop thu` ai sưu tập giỏi nhất'),
-  t('`hbdoi ga vit tho` chọn đội · `hbdau` đấu thú · `hbdau @bạn` đấu giao hữu'),
-  t('`hbban thu` bán thú trùng · `hbhien` đổi thú trùng lấy tinh hoa'),
-  t('`hbbay` đặt và thu bẫy tự động · `hbbay nang` nâng bẫy bằng tinh hoa'),
-  t('`hbthu bat` / `hbthu tat` thú tự xuất hiện trong kênh (cần quyền Quản lý kênh)'),
+  t('`hbhunt` đi săn · `hbopen` mở hộp quà lấy ngọc · `hbzoo` bộ sưu tập · `hbtop zoo` ai sưu tập giỏi nhất'),
+  t('`hbteam chicken duck rabbit` chọn đội · `hbbattle` đấu thú · `hbbattle @bạn` đấu giao hữu'),
+  t('`hbsell zoo` bán thú trùng · `hbsac` đổi thú trùng lấy tinh hoa'),
+  t('`hbtrap` đặt và thu bẫy tự động · `hbtrap up` nâng bẫy bằng tinh hoa'),
+  t('`hbzoo on` / `hbzoo off` thú tự xuất hiện trong kênh (cần quyền Quản lý kênh)'),
 ].join('\n');
 
 const canManage = (message) => !!message.member?.permissions.has(PermissionFlagsBits.ManageChannels);
@@ -91,7 +92,7 @@ function bag(table, have, t) {
 
 function album(have, t) {
   return TIERS.map((tier, i) => `**${t(tier)}**: ${BEASTS.filter((x) => x.tier === i)
-    .map((x) => (have.has(x.id) ? `${x.icon} \`${code(x, t)}\` ×${have.get(x.id)}` : '❔')).join('  ')}`).reverse().join('\n');
+    .map((x) => (have.has(x.id) ? `${x.icon} \`${code(x)}\` ×${have.get(x.id)}` : '❔')).join('  ')}`).reverse().join('\n');
 }
 const mentioned = (args) => args.map((a) => /^<@!?(\d+)>$/.exec(a)?.[1]).find(Boolean);
 const percent = (n) => `${n > 0 ? '+' : ''}${Math.round(n * 100)}%`;
@@ -126,7 +127,7 @@ const handlers = {
     const r = progress.claimDaily(guildId, userId, now);
     if (r.error) return reply(t`Hôm nay bạn đã điểm danh rồi (chuỗi **${r.streak}** ngày). Quay lại sau 0 giờ nhé.`);
     return reply([
-      t`📅 Điểm danh, chuỗi **${r.streak}** ngày: **+${t.coins(r.reward)}** ${COIN} và 1 📦 hộp quà (\`hbmo\` để mở). Bạn đang có ${t.coins(r.coins)} ${COIN}.`,
+      t`📅 Điểm danh, chuỗi **${r.streak}** ngày: **+${t.coins(r.reward)}** ${COIN} và 1 📦 hộp quà (\`hbopen\` để mở). Bạn đang có ${t.coins(r.coins)} ${COIN}.`,
       r.used ? t`🧊 Đã dùng ${r.used} thẻ giữ chuỗi cho những ngày bạn vắng.` : null,
       r.halved ? t('Bạn vắng lâu quá nên chuỗi còn một nửa.') : null,
       t`-# Đang có ${r.freezes} thẻ giữ chuỗi. Cứ mỗi 7 ngày liền được thêm 1 thẻ, giữ tối đa 2.`,
@@ -138,7 +139,7 @@ const handlers = {
       t`📋 **Nhiệm vụ hôm nay** (${t.coins(QUEST_COINS)} ${COIN} mỗi việc)`,
       ...list.map((q) => `${q.done ? '✅' : '⬜'} ${t(q.text)} (${q.count}/${q.goal})`),
       all ? t('🎊 Đã xong hết, mai có nhiệm vụ mới.') : t`Xong cả ba được thêm ${t.coins(ALL_DONE_COINS)} ${COIN} và 1 📦 hộp quà.`,
-      gained ? t`💰 Vừa nhận **${t.coins(gained)}** ${COIN}!` : t('-# Làm xong thì gõ `hbnv` lần nữa để nhận thưởng.'),
+      gained ? t`💰 Vừa nhận **${t.coins(gained)}** ${COIN}!` : t('-# Làm xong thì gõ `hbquest` lần nữa để nhận thưởng.'),
     ].join('\n'));
   },
   vi({ store, guildId, userId, now, reply, t }) {
@@ -156,7 +157,7 @@ const handlers = {
   cho({ store, guildId, userId, now, args, message, reply, t }) {
     const id = mentioned(args);
     const amountText = args.filter((a) => !a.startsWith('<@')).join('');
-    if (!id || !amountText) return reply(t('Gõ theo mẫu `hbcho @bạn 5k`.'));
+    if (!id || !amountText) return reply(t('Gõ theo mẫu `hbgive @bạn 5k`.'));
     const to = message.mentions.users.get(id);
     if (!to || to.bot) return reply(t('Không cho người này xu được.'));
     const amount = parseAmount(amountText);
@@ -206,25 +207,25 @@ const handlers = {
     const me = fishing.profile(guildId, userId);
     if (!args.length) {
       return reply([t`🗺️ **Vùng câu** (bạn cấp ${me.level})`, ...PLACES.map((p) =>
-        t`${p === me.place ? '📍' : p.level <= me.level ? '✅' : '🔒'} ${p.icon} **${t(p.name)}** \`${code(p, t)}\` · từ cấp ${p.level} · giá cá ×${p.rate.toLocaleString(t.locale)}`),
-      t('Đổi vùng bằng `hbdi song`.')].join('\n'));
+        t`${p === me.place ? '📍' : p.level <= me.level ? '✅' : '🔒'} ${p.icon} **${t(p.name)}** \`${code(p)}\` · từ cấp ${p.level} · giá cá ×${p.rate.toLocaleString(t.locale)}`),
+      t('Đổi vùng bằng `hbgo river`.')].join('\n'));
     }
     const place = byCode(PLACES, args[0]);
-    if (!place) return reply(t('Không có vùng này. Gõ `hbdi` để xem các vùng.'));
+    if (!place) return reply(t('Không có vùng này. Gõ `hbgo` để xem các vùng.'));
     if (place.level > me.level) return reply(t`🔒 **${t(place.name)}** cần cấp ${place.level}, bạn đang cấp ${me.level}.`);
     progress.setChoice(guildId, userId, 'vung', place.id);
-    return reply(t`${place.icon} Bạn đã tới **${t(place.name)}**. Gõ \`hbcau\` để câu.`);
+    return reply(t`${place.icon} Bạn đã tới **${t(place.name)}**. Gõ \`hbfish\` để câu.`);
   },
   mua({ fishing, progress, guildId, userId, args, reply, t }) {
     const me = fishing.profile(guildId, userId);
     if (!args.length) {
       return reply([t('🛒 **Cửa hàng mồi** (mỗi lần câu tốn 1 mồi)'), ...BAITS.map((b) =>
-        t`${b.level <= me.level ? b.icon : '🔒'} **${t(b.name)}** \`${code(b, t)}\` · ${t.coins(b.price)} ${COIN} · ${t(b.about)} · đang có ${progress.stat(guildId, userId, `moi:${b.id}`)}${b.level > me.level ? t` · cần cấp ${b.level}` : ''}`),
-      t('Mua bằng `hbmua giun 10`.')].join('\n'));
+        t`${b.level <= me.level ? b.icon : '🔒'} **${t(b.name)}** \`${code(b)}\` · ${t.coins(b.price)} ${COIN} · ${t(b.about)} · đang có ${progress.stat(guildId, userId, `moi:${b.id}`)}${b.level > me.level ? t` · cần cấp ${b.level}` : ''}`),
+      t('Mua bằng `hbbuy worm 10`.')].join('\n'));
     }
     const bait = byCode(BAITS, args[0]);
     const n = args[1] === undefined ? 1 : parseAmount(args[1]);
-    if (!bait) return reply(t('Không có loại mồi này. Gõ `hbmua` để xem cửa hàng.'));
+    if (!bait) return reply(t('Không có loại mồi này. Gõ `hbshop` để xem cửa hàng.'));
     if (bait.level > me.level) return reply(t`🔒 **${t(bait.name)}** cần cấp ${bait.level}.`);
     if (!Number.isInteger(n) || n < 1 || n > 1000) return reply(t('Mỗi lần mua từ 1 đến 1.000 mồi.'));
     const paid = progress.tx(() => {
@@ -234,19 +235,19 @@ const handlers = {
       return true;
     });
     if (!paid) return reply(t`Cần ${t.coins(n * bait.price)} ${COIN}, bạn không đủ xu.`);
-    return reply(t`${bait.icon} Đã mua ${n} **${t(bait.name)}** hết ${t.coins(n * bait.price)} ${COIN}.${me.bait && me.bait !== bait ? t` Gõ \`hbmoi ${code(bait, t)}\` để dùng.` : t(' Mồi đã móc vào cần.')}`);
+    return reply(t`${bait.icon} Đã mua ${n} **${t(bait.name)}** hết ${t.coins(n * bait.price)} ${COIN}.${me.bait && me.bait !== bait ? t` Gõ \`hbbait ${code(bait)}\` để dùng.` : t(' Mồi đã móc vào cần.')}`);
   },
   moi({ fishing, progress, guildId, userId, args, reply, t }) {
     if (!args.length) {
       const { bait } = fishing.profile(guildId, userId);
-      return reply(bait ? t`Đang dùng ${bait.icon} **${t(bait.name)}** (${t(bait.about)}), còn ${progress.stat(guildId, userId, `moi:${bait.id}`)}.` : t('Chưa móc mồi. Xem cửa hàng bằng `hbmua`.'));
+      return reply(bait ? t`Đang dùng ${bait.icon} **${t(bait.name)}** (${t(bait.about)}), còn ${progress.stat(guildId, userId, `moi:${bait.id}`)}.` : t('Chưa móc mồi. Xem cửa hàng bằng `hbshop`.'));
     }
     if (['bo', 'none'].includes(args[0])) {
       progress.setChoice(guildId, userId, 'moi', null);
       return reply(t('Đã tháo mồi.'));
     }
     const bait = byCode(BAITS, args[0]);
-    if (!bait || !progress.stat(guildId, userId, `moi:${bait.id}`)) return reply(t('Bạn không có loại mồi này. Mua bằng `hbmua`.'));
+    if (!bait || !progress.stat(guildId, userId, `moi:${bait.id}`)) return reply(t('Bạn không có loại mồi này. Mua bằng `hbbuy`.'));
     progress.setChoice(guildId, userId, 'moi', bait.id);
     return reply(t`${bait.icon} Đã móc **${t(bait.name)}** (${t(bait.about)}).`);
   },
@@ -265,7 +266,7 @@ const handlers = {
     const charms = CHARMS.filter((c) => me.charms[c.id]).map((c) => t`${c.icon} ${t(c.name)} cấp ${me.charms[c.id]}`).join(' · ');
     return reply([
       t`🎣 **${t(RODS[level - 1].name)}** (cấp ${level}/${RODS.length}): ${about(RODS[level - 1])}`,
-      next ? t`Cấp sau: **${t(next.name)}**, ${about(next)}, giá **${t.coins(next.cost)}** ${COIN}. Gõ \`hbcan nang\` để nâng.` : t('Đã ở cấp cao nhất.'),
+      next ? t`Cấp sau: **${t(next.name)}**, ${about(next)}, giá **${t.coins(next.cost)}** ${COIN}. Gõ \`hbrod up\` để nâng.` : t('Đã ở cấp cao nhất.'),
       t`\nCấp câu cá **${me.level}** (${me.xp}/${me.need}) · ${me.place.icon} ${t(me.place.name)} · ${me.bait ? `${me.bait.icon} ${t(me.bait.name)}` : t('không mồi')}`,
       t`Bùa: ${charms || t('chưa có, tìm trong rương báu khi câu cá')}`,
     ].join('\n'));
@@ -273,7 +274,7 @@ const handlers = {
   tui({ store, fishing, guildId, userId, reply, t }) {
     const have = store.items(guildId, userId);
     const total = Math.round(FISH.reduce((sum, f) => sum + (have.get(f.id) ?? 0) * f.price, 0) * fishing.profile(guildId, userId).price);
-    return reply(total ? t`🎒 **Túi cá**\n${bag(FISH, have, t)}\n\nBán hết được **${t.coins(total)}** ${COIN}, gõ \`hbban\`.` : t('Túi cá đang trống. Gõ `hbcau` để câu.'));
+    return reply(total ? t`🎒 **Túi cá**\n${bag(FISH, have, t)}\n\nBán hết được **${t.coins(total)}** ${COIN}, gõ \`hbsell\`.` : t('Túi cá đang trống. Gõ `hbfish` để câu.'));
   },
   so({ progress, guildId, userId, reply, t }) {
     const seen = (f) => progress.stat(guildId, userId, `so:${f.id}`) > 0;
@@ -301,14 +302,14 @@ const handlers = {
   },
   ban({ fishing, hunting, guildId, userId, args, reply, t }) {
     const beasts = ['thu', 'zoo'].includes(args[0]);
-    if (args.length && !beasts && !['ca', 'fish'].includes(args[0])) return reply(t('Gõ `hbban` để bán cá hoặc `hbban thu` để bán thú trùng.'));
+    if (args.length && !beasts && !['ca', 'fish'].includes(args[0])) return reply(t('Gõ `hbsell` để bán cá hoặc `hbsell zoo` để bán thú trùng.'));
     const r = beasts ? hunting.sell(guildId, userId) : fishing.sell(guildId, userId);
-    if (!r.sold) return reply(beasts ? t('Bạn không có con thú nào bị trùng.') : t('Túi cá đang trống. Gõ `hbcau` để câu.'));
+    if (!r.sold) return reply(beasts ? t('Bạn không có con thú nào bị trùng.') : t('Túi cá đang trống. Gõ `hbfish` để câu.'));
     return reply(t`💰 Đã bán ${r.sold} ${beasts ? t('con thú trùng') : t('món trong túi cá')}, nhận **${t.coins(r.gain)}** ${COIN}. Bạn đang có ${t.coins(r.coins)} ${COIN}.`);
   },
   hien({ hunting, guildId, userId, reply, t }) {
     const r = hunting.sacrifice(guildId, userId);
-    return reply(r.sold ? t`✨ Đã hiến ${r.sold} con thú trùng, nhận **${t.coins(r.gain)}** tinh hoa. Bạn đang có ${t.coins(r.essence)}, dùng để \`hbbay nang\`.`
+    return reply(r.sold ? t`✨ Đã hiến ${r.sold} con thú trùng, nhận **${t.coins(r.gain)}** tinh hoa. Bạn đang có ${t.coins(r.essence)}, dùng để \`hbtrap up\`.`
       : t`Bạn không có con thú nào bị trùng. Đang có ${t.coins(r.essence)} tinh hoa.`);
   },
   bay: ({ hunting, guildId, userId, args, reply, t }) =>
@@ -318,11 +319,11 @@ const handlers = {
     if (problem) return reply(problem);
     const team = hunting.team(guildId, userId);
     return reply(team.length ? t`🛡️ **Đội thú của bạn** (con đầu đứng chắn trước)\n${hunting.describe(team, t)}\n-# Thú trong đội lên cấp khi đi săn và đấu.`
-      : t('Bạn chưa có đội. Chọn tối đa 3 con bằng `hbdoi ga vit tho`, xem mã từng con ở `hbthu`.'));
+      : t('Bạn chưa có đội. Chọn tối đa 3 con bằng `hbteam chicken duck rabbit`, xem mã từng con ở `hbzoo`.'));
   },
   dau({ hunting, guildId, userId, args, reply, t }) {
     const rival = mentioned(args);
-    if (args.length && !rival) return reply(t('Gõ `hbdau` để đấu xếp hạng hoặc `hbdau @bạn` để đấu giao hữu.'));
+    if (args.length && !rival) return reply(t('Gõ `hbbattle` để đấu xếp hạng hoặc `hbbattle @bạn` để đấu giao hữu.'));
     const r = hunting.battle(guildId, userId, rival);
     return reply(r.until ? t`⚔️ Đội đang nghỉ, đấu tiếp ${waitUntil(r.until)}.` : r.text);
   },

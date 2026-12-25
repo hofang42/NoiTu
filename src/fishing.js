@@ -57,7 +57,7 @@ export class Fishing {
       lines.unshift(`${place.icon} **${t(place.name)}**: ${[...caught].map(([f, n]) => `${f.icon} ${t(f.name)}${n > 1 ? ` ×${n}` : ''}${f.tier > 1 ? ` **(${t(TIERS[f.tier])})**` : ''}`).join(', ')}`);
       if (bait) {
         const left = this.progress.addStat(g, u, `moi:${bait.id}`, -1);
-        if (!left) lines.push(t`${bait.icon} Hết ${t(bait.name).toLowerCase()} rồi, gõ \`hbmua ${code(bait, t)} 10\` để mua thêm.`);
+        if (!left) lines.push(t`${bait.icon} Hết ${t(bait.name).toLowerCase()} rồi, gõ \`hbbuy ${code(bait)} 10\` để mua thêm.`);
       }
       if (this.random() < CHEST_CHANCE * (bait?.chest ?? 1)) lines.push(this.#chest(g, u, place));
       this.#gainXp(g, u, Math.round(xp * (bait?.xp ?? 1) * (1 + 0.03 * me.charms.hoc)), before, lines);
@@ -73,7 +73,7 @@ export class Fishing {
     lines.push(t`-# +${xp} kinh nghiệm · Cấp ${level} (${into}/${need})`);
     if (level <= before) return;
     lines.push(t`⬆️ Lên **cấp ${level}**!`);
-    for (const p of PLACES) if (p.level > before && p.level <= level) lines.push(t`🗺️ Mở vùng mới: ${p.icon} **${t(p.name)}**, gõ \`hbdi ${code(p, t)}\`.`);
+    for (const p of PLACES) if (p.level > before && p.level <= level) lines.push(t`🗺️ Mở vùng mới: ${p.icon} **${t(p.name)}**, gõ \`hbgo ${code(p)}\`.`);
     for (const b of BAITS) if (b.level > before && b.level <= level) lines.push(t`🛒 Mua được mồi mới: ${b.icon} **${t(b.name)}**.`);
   }
 
@@ -105,7 +105,7 @@ export class Fishing {
       const { level } = this.profile(g, u);
       const bait = pick(BAITS.filter((b) => b.level <= level), this.random);
       p.addStat(g, u, `moi:${bait.id}`, 5);
-      return t`🎁 Rương báu! Có 5 ${bait.icon} **${t(bait.name)}**, gõ \`hbmoi ${code(bait, t)}\` để dùng.`;
+      return t`🎁 Rương báu! Có 5 ${bait.icon} **${t(bait.name)}**, gõ \`hbbait ${code(bait)}\` để dùng.`;
     }
     const coins = Math.round((300 + this.random() * 1_200) * place.rate);
     this.store.addCoins(g, u, coins);
@@ -150,7 +150,7 @@ export class Fishing {
     const [id, step, spot] = i.customId.slice(FISH_PREFIX.length).split(':');
     const big = this.#big.get(id);
     if (!big || Number(step) !== big.pulls) return i.whisper(t('Con cá này không còn ở đây nữa.'));
-    if (big.u !== i.user.id) return i.whisper(t('Đây là cá của người khác, gõ `hbcau` để tự câu nhé.'));
+    if (big.u !== i.user.id) return i.whisper(t('Đây là cá của người khác, gõ `hbfish` để tự câu nhé.'));
     if (Number(spot) !== big.spot) {
       this.#end(id, big);
       return i.update({ content: [...big.lines, t('\n💥 Kéo trượt! Cá lớn đã thoát.')].join('\n'), components: [] });

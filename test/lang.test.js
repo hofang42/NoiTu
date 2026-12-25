@@ -6,8 +6,9 @@ import { betModal, betReply } from '../src/baucua.js';
 import { command, economyCommands, handleCommand, handleEconomy } from '../src/bot.js';
 import { ANIMALS, giftReply } from '../src/economy.js';
 import { EN } from '../src/en.js';
-import { BOT_LANGS, EN_T, VI, byCode, code } from '../src/lang.js';
+import { BOT_LANGS, EN_T, VI, byCode, code, oldCode } from '../src/lang.js';
 import { BAITS, BEASTS, CHARMS, FISH, GEMS, KIND_NAMES, PLACES, RODS, TIERS } from '../src/loot.js';
+import { parseCommand } from '../src/prefix.js';
 import { questsOf } from '../src/quests.js';
 import { ROLES } from '../src/werewolf.js';
 import { WILD_GAP_MS } from '../src/wild.js';
@@ -60,12 +61,12 @@ test('ngôn ngữ: câu nào trong code cũng có bản dịch, đủ chỗ đi�
   const unused = Object.keys(EN).filter((k) => !keys.has(k) && !names.includes(k) && !Object.values(BOT_LANGS).includes(k));
   assert.deepEqual(unused, []);
 });
-test('ngôn ngữ: mã món tiếng Anh không trùng và gõ được cả hai kiểu', () => {
+test('ngôn ngữ: mã món không trùng, gõ được cả mã cũ', () => {
   for (const list of [PLACES, BAITS, BEASTS]) {
     for (const x of list) {
-      for (const t of [VI, EN_T]) {
-        assert.match(code(x, t), /^[a-z0-9]+$/);
-        assert.equal(byCode(list, code(x, t)), x);
+      for (const typed of [code(x), oldCode(x)]) {
+        assert.match(typed, /^[a-z0-9]+$/);
+        assert.equal(byCode(list, typed), x);
       }
     }
   }
@@ -159,14 +160,14 @@ test('tiếng Anh: Vua Tiếng Việt, thú hoang, lệnh /, bầu cua', async (
     await handleCommand(base, d);
     await handleEconomy(base, { store: d.store, baucua: { now: () => d.clock.t } });
   };
-  for (const [sub, o] of [['tu'], ['dsthem', { ngonngu: 'vi' }], ['bxh', { ngonngu: 'vi' }], ['batdau', { ngonngu: 'en' }], ['batdau', { ngonngu: 'en' }], ['tu'], ['themtu', { tu: 'a b' }], ['themtu', { tu: 'zebra' }],
-    ['dsthem', {}], ['xoatu', { tu: 'zebra' }], ['xoatu', { tu: 'zebra' }], ['dung']]) await slash('noitu', sub, o);
+  for (const [sub, o] of [['word'], ['list', { language: 'vi' }], ['top', { language: 'vi' }], ['start', { language: 'en' }], ['start', { language: 'en' }], ['word'], ['add', { word: 'a b' }], ['add', { word: 'zebra' }],
+    ['list', {}], ['remove', { word: 'zebra' }], ['remove', { word: 'zebra' }], ['stop']]) await slash('noitu', sub, o);
   for (let i = 0; i < 400; i++) d.store.addCustom('g', 'vi', `aaaa b${String(i).replace(/\d/g, (n) => 'cdeghiklmn'[n])}`);
-  await slash('noitu', 'dsthem', { ngonngu: 'vi' });
-  await slash('noitu', 'themtu', {}, false);
-  await slash('vi');
-  await slash('bxhxu');
-  await slash('choxu', null, { so: '5k' });
+  await slash('noitu', 'list', { language: 'vi' });
+  await slash('noitu', 'add', {}, false);
+  await slash('cash');
+  await slash('top');
+  await slash('give', null, { amount: '5k' });
   for (const error of ['self', 'range', 'poor', 'sendCap', 'recvCap', 'x']) english(giftReply({ error, coins: 1, left: 1 }, 'z', EN_T));
   for (const error of [undefined, 'closed', 'format', 'range', 'max', 'poor', 'x']) english(betReply('ga', { error, total: 1, coins: 1 }, EN_T));
   const modal = betModal('ga', 'm', 123_456_789, EN_T).toJSON();
@@ -198,4 +199,34 @@ test('tiếng Anh: trọn một ván Ma Sói, người chọn tiếng Việt v�
   for (let i = 0; i < 12 && d.werewolf.active('c'); i++) await d.timers.at(-1)();
   assert.equal(d.werewolf.active('c'), false);
   english(...d.posts, ...d.edits);
+});
+test('bot chỉ giới thiệu lệnh tiếng Anh, và lệnh nào nhắc tới cũng gõ được', () => {
+  const texts = Object.entries(EN).flat();
+  const shown = texts.flatMap((x) => [...x.matchAll(/`(hb[^`]+)`/g)].map((m) => m[1]));
+  assert.ok(shown.length > 100);
+  const old = /^hb(nv|vi|cho|cau|can|san|tui|ban|thu|masoi|di|mua|moi|so|kyluc|mo|hien|bay|doi|dau)\b| (dung|nang|giun|song|ga|vit|tho|thu|bat|tat|bo)\b/;
+  for (const c of shown) {
+    assert.ok(parseCommand(c) && parseCommand(c).name !== 'unknown', c);
+    assert.doesNotMatch(c, old);
+  }
+  const subs = command.toJSON().options.map((o) => o.name);
+  const slash = ['noitu', ...economyCommands.map((c) => c.name)];
+  for (const x of [...texts, ...readdirSync('src').map((f) => readFileSync(`src/${f}`, 'utf8'))]) {
+    for (const [, sub] of x.matchAll(/`\/noitu (\w+)/g)) assert.ok(subs.includes(sub), sub);
+    for (const [, name] of x.matchAll(/`\/(\w+)[ `\\]/g)) assert.ok(slash.includes(name), name);
+  }
+});
+test('gõ lệnh / tên cũ thì được chỉ tên mới', async () => {
+  const d = setup();
+  const ask = async (commandName, sub) => {
+    let said;
+    const i = { isChatInputCommand: () => true, isButton: () => false, isModalSubmit: () => false, inGuild: () => true, commandName, channelId: 'c', guildId: 'g', user: { id: 'a' },
+      memberPermissions: { has: () => false }, options: { getSubcommand: () => sub, getString: () => null }, reply: async (m) => { said = m.content; } };
+    await handleCommand(i, d);
+    await handleEconomy(i, d);
+    return said;
+  };
+  assert.match(await ask('choxu'), /\*\*\/give\*\*/);
+  assert.match(await ask('noitu', 'batdau'), /\*\*\/noitu start\*\*/);
+  assert.match(await ask('noitu', 'themtu'), /\*\*\/noitu add\*\*/);
 });

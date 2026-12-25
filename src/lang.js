@@ -26,10 +26,12 @@ export const EN_T = translator('en');
 /** Hàm dịch cho một người, hoặc cho cả server nếu bỏ trống `userId`. */
 export const speak = (store, guildId, userId) => (store.lang(guildId, userId) === 'en' ? EN_T : VI);
 
-/** Mã gõ trong lệnh của một món: tiếng Anh dùng `en` hoặc tên viết liền, tiếng Việt dùng mã gốc. */
-export const code = (x, t) => (t.lang === 'en' ? x.en ?? EN_T(x.name).toLowerCase().replace(/[^a-z]/g, '') : x.key ?? x.id);
-/** Tìm món theo mã của bất kỳ ngôn ngữ nào, bỏ qua dấu câu (`T-Rex` là `trex`). */
+/** Mã gõ trong lệnh của một món, luôn là tiếng Anh như tên lệnh: dùng `en` hoặc tên tiếng Anh viết liền. */
+export const code = (x) => x.en ?? EN_T(x.name).toLowerCase().replace(/[^a-z]/g, '');
+/** Mã tiếng Việt cũ, không hiện ra nữa nhưng vẫn gõ được. */
+export const oldCode = (x) => x.key ?? x.id;
+/** Tìm món theo mã mới hoặc mã cũ, bỏ qua dấu câu (`T-Rex` là `trex`). */
 export const byCode = (list, text) => {
   const typed = text.toLowerCase().replace(/[^\p{L}\d]/gu, '');
-  return list.find((x) => code(x, VI) === typed) ?? list.find((x) => code(x, EN_T) === typed);
+  return list.find((x) => oldCode(x) === typed) ?? list.find((x) => code(x) === typed);
 };

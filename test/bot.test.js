@@ -34,41 +34,41 @@ async function say(deps, user, content, bot = false) {
 }
 
 test('định nghĩa lệnh hợp lệ', () => {
-  assert.deepEqual(command.toJSON().options.map((o) => o.name), ['batdau', 'dung', 'tu', 'bxh', 'themtu', 'xoatu', 'dsthem']);
+  assert.deepEqual(command.toJSON().options.map((o) => o.name), ['start', 'stop', 'word', 'top', 'add', 'remove', 'list']);
 });
 test('chơi trọn một ván', async () => {
   const d = setup();
-  assert.match(await cmd(d, 'batdau', { ngonngu: 'vi' }), /mẩy may/);
+  assert.match(await cmd(d, 'start', { language: 'vi' }), /mẩy may/);
   assert.deepEqual(await say(d, 'a', 'may ruir'), { reactions: ['❌'], sent: [], replies: [] });
   assert.deepEqual(await say(d, 'a', 'may rủi'), { reactions: ['✅', '❓'], sent: [], replies: [] });
   assert.deepEqual(await say(d, 'b', 'rủi ro', true), { reactions: [], sent: [], replies: [] });
   const win = await say(d, 'b', 'rủi ro');
   assert.deepEqual(win.reactions, ['✅', '❓']);
   assert.match(win.sent[0], /<@b> thắng[\s\S]*mẩy may/);
-  assert.match(await cmd(d, 'bxh'), /<@a>: 1 điểm/);
-  assert.match(await cmd(d, 'batdau', { ngonngu: 'en' }), /đang có ván/);
-  await cmd(d, 'dung');
-  assert.match(await cmd(d, 'tu'), /chưa có ván/);
+  assert.match(await cmd(d, 'top'), /<@a>: 1 điểm/);
+  assert.match(await cmd(d, 'start', { language: 'en' }), /đang có ván/);
+  await cmd(d, 'stop');
+  assert.match(await cmd(d, 'word'), /chưa có ván/);
 });
 test('ai cũng mở và dừng ván được, chỉ thêm từ mới cần quyền', async () => {
   const d = setup();
-  assert.match(await cmd(d, 'batdau', { ngonngu: 'vi' }, false), /Bắt đầu/);
-  assert.match(await cmd(d, 'themtu', { tu: 'may đo' }, false), /cần quyền/);
+  assert.match(await cmd(d, 'start', { language: 'vi' }, false), /Bắt đầu/);
+  assert.match(await cmd(d, 'add', { word: 'may đo' }, false), /cần quyền/);
   assert.equal(d.store.isCustom('g', 'vi', 'may đo'), false);
-  assert.match(await cmd(d, 'dung', {}, false), /Đã dừng/);
+  assert.match(await cmd(d, 'stop', {}, false), /Đã dừng/);
   assert.equal(d.store.game('c'), undefined);
 });
 test('thêm từ rồi nối được ngay', async () => {
   const d = setup();
-  await cmd(d, 'batdau', { ngonngu: 'vi' });
+  await cmd(d, 'start', { language: 'vi' });
   assert.deepEqual((await say(d, 'a', 'may đo')).reactions, ['❌']);
-  assert.match(await cmd(d, 'themtu', { tu: 'một' }), /2 tiếng/);
-  await cmd(d, 'themtu', { tu: 'May đo' });
+  assert.match(await cmd(d, 'add', { word: 'một' }), /2 tiếng/);
+  await cmd(d, 'add', { word: 'May đo' });
   assert.deepEqual((await say(d, 'a', 'may đo')).reactions, ['✅', '❓']);
 });
 test('thả reaction lỗi vẫn báo người thắng và từ mới', async () => {
   const d = setup();
-  await cmd(d, 'batdau', { ngonngu: 'vi' });
+  await cmd(d, 'start', { language: 'vi' });
   await say(d, 'a', 'may rủi');
   const sent = [];
   await handleMessage({
@@ -80,7 +80,7 @@ test('thả reaction lỗi vẫn báo người thắng và từ mới', async ()
 });
 test('thả emoji động theo kết quả, thắng dùng chung tick', async () => {
   const d = setup();
-  await cmd(d, 'batdau', { ngonngu: 'vi' });
+  await cmd(d, 'start', { language: 'vi' });
   const seen = [];
   for (const [id, content] of [['a', 'may xyz'], ['a', 'may rủi'], ['b', 'rủi ro']]) {
     await handleMessage({
@@ -110,7 +110,7 @@ test('sai thì trả lời đúng lý do, theo ngôn ngữ của kênh', async (
 });
 test('emoji động lỗi thì thả emoji thường', async () => {
   const d = setup();
-  await cmd(d, 'batdau', { ngonngu: 'vi' });
+  await cmd(d, 'start', { language: 'vi' });
   const seen = [];
   await handleMessage({
     id: crypto.randomUUID(),
@@ -158,21 +158,21 @@ test('reaction gửi nghĩa và trích dẫn bằng một reply dưới từ đ�
 });
 test('xem và xoá từ đã thêm', async () => {
   const d = setup();
-  assert.match(await cmd(d, 'dsthem', {}, false), /chưa thêm/);
-  await cmd(d, 'batdau', { ngonngu: 'vi' });
-  for (const tu of ['may đo', 'hoà nhã']) await cmd(d, 'themtu', { tu });
-  assert.match(await cmd(d, 'dsthem', {}, false), /\(2\)\*\*\nhoà nhã, may đo$/);
-  assert.match(await cmd(d, 'xoatu', { tu: 'may đo' }, false), /cần quyền/);
-  assert.match(await cmd(d, 'xoatu', { tu: 'may đo', ngonngu: 'en' }), /không có trong danh sách/);
-  assert.match(await cmd(d, 'xoatu', { tu: ' May  đo ' }), /Đã xoá \*\*may đo/);
-  assert.match(await cmd(d, 'xoatu', { tu: 'hòa nhã' }), /Đã xoá/);
-  assert.match(await cmd(d, 'xoatu', { tu: 'may rủi' }), /không có trong danh sách/);
+  assert.match(await cmd(d, 'list', {}, false), /chưa thêm/);
+  await cmd(d, 'start', { language: 'vi' });
+  for (const tu of ['may đo', 'hoà nhã']) await cmd(d, 'add', { word: tu });
+  assert.match(await cmd(d, 'list', {}, false), /\(2\)\*\*\nhoà nhã, may đo$/);
+  assert.match(await cmd(d, 'remove', { word: 'may đo' }, false), /cần quyền/);
+  assert.match(await cmd(d, 'remove', { word: 'may đo', language: 'en' }), /không có trong danh sách/);
+  assert.match(await cmd(d, 'remove', { word: ' May  đo ' }), /Đã xoá \*\*may đo/);
+  assert.match(await cmd(d, 'remove', { word: 'hòa nhã' }), /Đã xoá/);
+  assert.match(await cmd(d, 'remove', { word: 'may rủi' }), /không có trong danh sách/);
   assert.deepEqual((await say(d, 'a', 'may đo')).reactions, ['❌']);
 });
 test('danh sách quá dài thì rút gọn cho vừa một tin', async () => {
   const d = setup();
   for (let i = 0; i < 500; i++) d.dict.add('g', 'vi', `từ số${i}`);
-  const reply = await cmd(d, 'dsthem');
+  const reply = await cmd(d, 'list');
   assert.ok(reply.length <= 2000);
   const hidden = Number(reply.match(/và (\d+) từ nữa$/)[1]);
   assert.equal(reply.split('\n')[1].split(', ').length + hidden, 500);
@@ -195,7 +195,7 @@ test('kênh tiếng anh thả số sau tick, sai thì không thả số, đủ 1
 });
 test('dừng ván ngay sau khi thắng thì không báo ván mới', async () => {
   const d = setup();
-  await cmd(d, 'batdau', { ngonngu: 'vi' });
+  await cmd(d, 'start', { language: 'vi' });
   await say(d, 'a', 'may rủi');
   const sent = [];
   await handleMessage({
@@ -236,7 +236,7 @@ function interaction(kind, extra) {
 const run = async (d, kind, extra) => { const { i, out } = interaction(kind, extra); await handleEconomy(i, d); return out; };
 
 test('lệnh bầu cua hợp lệ', () => {
-  assert.deepEqual(economyCommands.map((c) => c.toJSON().name), ['baucua', 'taixiu', 'vi', 'bxhxu', 'choxu']);
+  assert.deepEqual(economyCommands.map((c) => c.toJSON().name), ['baucua', 'taixiu', 'cash', 'top', 'give']);
 });
 test('mở ván, bấm nút, nhập xu, hết giờ trả thưởng', async () => {
   const d = economy();
@@ -255,7 +255,7 @@ test('mở ván, bấm nút, nhập xu, hết giờ trả thưởng', async () =
 
   // nút của bảng cũ
   assert.match((await run(d, 'button', { customId: 'bc:cua', message: { id: 'old' } })).replies[0].content, /đã kết thúc/);
-  assert.match((await run(d, 'command', { commandName: 'vi' })).replies[0].content, /8\.000/);
+  assert.match((await run(d, 'command', { commandName: 'cash' })).replies[0].content, /8\.000/);
 
   d.timers[0]();
   await new Promise((r) => setImmediate(r));
@@ -269,7 +269,7 @@ test('mở ván, bấm nút, nhập xu, hết giờ trả thưởng', async () =
   // roll luôn ra con thứ 5 (cua) ×3: 2000 × 4
   assert.equal(d.store.coins('g', 'a'), 8000 + 8000);
   assert.match((await run(d, 'button', { customId: 'bc:cua', message: { id: 'b1' } })).replies[0].content, /đã kết thúc/);
-  const top = (await run(d, 'command', { commandName: 'bxhxu' })).replies[0];
+  const top = (await run(d, 'command', { commandName: 'top' })).replies[0];
   assert.match(top.content, /1\. <@a>: 16\.000/);
   assert.deepEqual(top.allowedMentions, { parse: [] });
 });

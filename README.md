@@ -23,19 +23,19 @@ npm install
 npm start
 ```
 
-4. Trong Discord: `/noitu batdau` ở kênh muốn chơi (một kênh cho tiếng Việt, một kênh cho tiếng Anh).
+4. Trong Discord: `/noitu start` ở kênh muốn chơi (một kênh cho tiếng Việt, một kênh cho tiếng Anh).
 
 ## Lệnh
 
 | Lệnh | Tác dụng |
 |---|---|
-| `/noitu batdau` | Mở ván, chọn ngôn ngữ |
-| `/noitu dung` | Dừng ván |
-| `/noitu themtu` | Thêm từ còn thiếu (cần Quản lý kênh) |
-| `/noitu xoatu` | Xoá từ đã thêm bằng `themtu` (cần Quản lý kênh) |
-| `/noitu dsthem` | Xem các từ server đã thêm |
-| `/noitu tu` | Xem từ hiện tại |
-| `/noitu bxh` | Bảng xếp hạng |
+| `/noitu start` | Mở ván, chọn ngôn ngữ |
+| `/noitu stop` | Dừng ván |
+| `/noitu add` | Thêm từ còn thiếu (cần Quản lý kênh) |
+| `/noitu remove` | Xoá từ đã thêm bằng `/noitu add` (cần Quản lý kênh) |
+| `/noitu list` | Xem các từ server đã thêm |
+| `/noitu word` | Xem từ hiện tại |
+| `/noitu top` | Bảng xếp hạng |
 
 ⚠️ nghĩa là chưa tra được từ vì nguồn online đang lỗi, hãy gửi lại sau.
 
@@ -46,21 +46,21 @@ Gõ `hbhelp` để xem lệnh ngay trong Discord. Có thể viết liền như `
 | Lệnh | Tác dụng |
 |---|---|
 | `hbdaily` | Điểm danh nhận xu và hộp quà, thưởng tăng đến ngày thứ bảy. Đủ 7 ngày liền được 1 thẻ giữ chuỗi (tối đa 2). Vắng mà hết thẻ thì chuỗi còn một nửa |
-| `hbnv` | Ba nhiệm vụ trong ngày, giống nhau cho cả server. Gõ lại để nhận thưởng |
-| `hbvi`, `hbtop`, `hbtop thu`, `hbcho @bạn 5k` | Xem ví, bảng xếp hạng xu, bảng xếp hạng sưu tập thú và cho xu |
-| `hbvtv`, `hbvtv 5`, `hbvtv dung` | Vua Tiếng Việt: một câu, hoặc trận tối đa 10 câu khó dần có bảng điểm. Giải càng sớm càng nhiều xu |
-| `hbcau` | Quăng câu, chờ 30 giây. Có thể gặp rương báu (xu, mồi, bùa) hoặc cá lớn phải bấm đúng ô hai lần |
-| `hbdi`, `hbmua`, `hbmoi`, `hbcan nang` | Đổi vùng câu (mở theo cấp), mua mồi, móc mồi, nâng cần |
-| `hbtui`, `hbban`, `hbso`, `hbkyluc` | Túi cá, bán cá, sổ cá và cá nặng nhất server |
-| `hbsan`, `hbmo`, `hbthu` | Đi săn, mở hộp quà lấy ngọc, xem bộ sưu tập |
-| `hbdoi ga vit tho`, `hbdau`, `hbdau @bạn` | Chọn đội 3 con, đấu nhận xu theo chuỗi thắng, đấu giao hữu |
-| `hbban thu`, `hbhien`, `hbbay`, `hbbay nang` | Bán thú trùng, đổi thú trùng lấy tinh hoa, đặt và thu bẫy, nâng bẫy |
-| `hbthu bat`, `hbthu tat` | Bật hoặc tắt thú tự xuất hiện trong kênh. Cần quyền Quản lý kênh |
+| `hbquest` | Ba nhiệm vụ trong ngày, giống nhau cho cả server. Gõ lại để nhận thưởng |
+| `hbcash`, `hbtop`, `hbtop zoo`, `hbgive @bạn 5k` | Xem ví, bảng xếp hạng xu, bảng xếp hạng sưu tập thú và cho xu |
+| `hbvtv`, `hbvtv 5`, `hbvtv stop` | Vua Tiếng Việt: một câu, hoặc trận tối đa 10 câu khó dần có bảng điểm. Giải càng sớm càng nhiều xu |
+| `hbfish` | Quăng câu, chờ 30 giây. Có thể gặp rương báu (xu, mồi, bùa) hoặc cá lớn phải bấm đúng ô hai lần |
+| `hbgo`, `hbshop`, `hbbait`, `hbrod up` | Đổi vùng câu (mở theo cấp), mua mồi, móc mồi, nâng cần |
+| `hbinv`, `hbsell`, `hbdex`, `hbrecord` | Túi cá, bán cá, sổ cá và cá nặng nhất server |
+| `hbhunt`, `hbopen`, `hbzoo` | Đi săn, mở hộp quà lấy ngọc, xem bộ sưu tập |
+| `hbteam chicken duck rabbit`, `hbbattle`, `hbbattle @bạn` | Chọn đội 3 con, đấu nhận xu theo chuỗi thắng, đấu giao hữu |
+| `hbsell zoo`, `hbsac`, `hbtrap`, `hbtrap up` | Bán thú trùng, đổi thú trùng lấy tinh hoa, đặt và thu bẫy, nâng bẫy |
+| `hbzoo on`, `hbzoo off` | Bật hoặc tắt thú tự xuất hiện trong kênh. Cần quyền Quản lý kênh |
 | `hblang en`, `hblang me en` | Đổi ngôn ngữ của server (cần quyền Quản lý server) hoặc chỉ cho mình bạn. Có `vi` và `en`, `hblang me auto` để theo server |
 | `hbbc`, `hbtx` | Mở bầu cua, mở tài xỉu |
-| `hbmasoi`, `hbmasoi dung` | Mở phòng Ma Sói cho 5–15 người hoặc dừng ván nếu là chủ phòng hay quản lý kênh |
+| `hbwerewolf`, `hbwerewolf stop` | Mở phòng Ma Sói cho 5–15 người hoặc dừng ván nếu là chủ phòng hay quản lý kênh |
 
-Lệnh nào cũng có tên tiếng Anh, ví dụ `hbfish`, `hbhunt`, `hbzoo`, `hbteam chicken duck rabbit`; gõ `hbhelp` khi đang dùng tiếng Anh để xem đủ. Tin chung cho cả kênh (Ma Sói, Vua Tiếng Việt, bầu cua, tài xỉu, thú hoang) theo ngôn ngữ của server. Luật và lời nhắc của nối từ theo ngôn ngữ của ván. Bản dịch nằm ở `src/en.js`, thiếu câu nào thì `npm test` báo câu đó.
+Tên lệnh và mã món (`river`, `worm`, `chicken`…) đều là tiếng Anh, trừ tên trò (`hbvtv`, `hbbc`, `hbtx`, `/noitu`, `/baucua`, `/taixiu`); câu trả lời vẫn theo ngôn ngữ đã chọn. Tên tiếng Việt cũ như `hbcau`, `hbsan`, `hbdoi ga vit tho` vẫn gõ được. Tin chung cho cả kênh (Ma Sói, Vua Tiếng Việt, bầu cua, tài xỉu, thú hoang) theo ngôn ngữ của server. Luật và lời nhắc của nối từ theo ngôn ngữ của ván. Bản dịch nằm ở `src/en.js`, thiếu câu nào thì `npm test` báo câu đó.
 
 Mọi con số (tỉ lệ, giá, thời gian chờ, cấp) của câu cá và săn thú nằm trong `src/loot.js`.
 
@@ -76,9 +76,9 @@ Mỗi người có một ví xu riêng ở mỗi server, lần đầu được p
 |---|---|
 | `/baucua` | Mở ván bầu cua 30 giây trong kênh. Bấm nút con vật, nhập số xu (100 đến 250.000, gõ được `1000`, `1.000` hoặc `1k`) |
 | `/taixiu` | Mở ván tài xỉu 45 giây trong kênh, đặt cược giống bầu cua |
-| `/vi` | Xem số xu của mình và hạn mức cho/nhận còn lại hôm nay |
-| `/bxhxu` | Top 10 nhiều xu nhất server |
-| `/choxu` | Cho người khác xu, ví dụ `/choxu nguoi:@ban so:5k` |
+| `/cash` | Xem số xu của mình và hạn mức cho/nhận còn lại hôm nay |
+| `/top` | Top 10 nhiều xu nhất server |
+| `/give` | Cho người khác xu, ví dụ `/give user:@ban amount:5k` |
 
 Hết giờ bot xóc dĩa vài giây rồi lật lần lượt từng con, con cuối kèm tổng kết thắng thua. Mỗi con trúng trả 1 lần tiền cược kèm hoàn lại tiền gốc (cược 1.000 vào cua, ra 2 cua thì nhận 3.000); không trúng thì mất tiền cược. Bot tắt giữa ván thì chạy lại sẽ lắc và trả thưởng tiếp, không mất xu.
 

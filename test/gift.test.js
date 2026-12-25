@@ -55,33 +55,33 @@ test('mỗi ngày nhận tối đa 100.000 dù từ nhiều người', () => {
   assert.deepEqual(g('c', 100), { error: 'recvCap', left: 0 });
 });
 
-// --- lệnh /choxu
+// --- lệnh /give
 function run(store, name, { target = { id: 'b', bot: false }, so = '5k' } = {}) {
   const out = { replies: [] };
   const i = {
     inGuild: () => true, channelId: 'c', guildId: 'g', user: { id: 'a' }, commandName: name,
     isChatInputCommand: () => true, isButton: () => false, isModalSubmit: () => false,
-    options: { getUser: () => target, getString: () => so },
+    options: { getUser: (n) => { assert.equal(n, 'user'); return target; }, getString: (n) => { assert.equal(n, 'amount'); return so; } },
     reply: async (r) => { out.replies.push(r); },
   };
   return handleEconomy(i, { store, baucua: { now: () => NOW } }).then(() => out.replies[0]);
 }
 
-test('lệnh /choxu có ô người nhận và số xu', () => {
-  const cmd = economyCommands.find((c) => c.name === 'choxu').toJSON();
-  assert.deepEqual(cmd.options.map((o) => [o.name, o.required]), [['nguoi', true], ['so', true]]);
+test('lệnh /give có ô người nhận và số xu', () => {
+  const cmd = economyCommands.find((c) => c.name === 'give').toJSON();
+  assert.deepEqual(cmd.options.map((o) => [o.name, o.required]), [['user', true], ['amount', true]]);
 });
 
-test('/choxu thành công báo công khai, không ping', async () => {
+test('/give thành công báo công khai, không ping', async () => {
   const store = new Store(':memory:');
-  const r = await run(store, 'choxu');
+  const r = await run(store, 'give');
   assert.equal(r.content, '<@a> đã cho <@b> **5.000** 🪙.');
   assert.equal(r.flags, undefined);
   assert.deepEqual(r.allowedMentions, { parse: [] });
   assert.equal(store.coins('g', 'b'), START_COINS + 5000);
 });
 
-test('/choxu bị từ chối thì chỉ người gõ thấy', async () => {
+test('/give bị từ chối thì chỉ người gõ thấy', async () => {
   const store = new Store(':memory:');
   const cases = [
     [{ target: { id: 'x', bot: true } }, /bot/],
@@ -92,17 +92,17 @@ test('/choxu bị từ chối thì chỉ người gõ thấy', async () => {
     [{ so: '100001' }, /còn cho được 100\.000/],
   ];
   for (const [opts, re] of cases) {
-    const r = await run(store, 'choxu', opts);
+    const r = await run(store, 'give', opts);
     assert.match(r.content, re);
     assert.ok(r.flags, r.content);
   }
   assert.equal(store.coins('g', 'a'), START_COINS);
 });
 
-test('/vi hiện hạn mức còn lại hôm nay', async () => {
+test('/cash hiện hạn mức còn lại hôm nay', async () => {
   const store = new Store(':memory:');
-  await run(store, 'choxu', { so: '2k' });
-  const r = await run(store, 'vi');
+  await run(store, 'give', { so: '2k' });
+  const r = await run(store, 'cash');
   assert.match(r.content, /8\.000/);
   assert.match(r.content, /còn cho được \*\*98\.000\*\*.*nhận được \*\*100\.000\*\*/s);
 });

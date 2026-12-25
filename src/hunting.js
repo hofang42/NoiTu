@@ -93,7 +93,7 @@ export class Hunting {
       const boxes = p.today(g, u, 'hop', this.now());
       if (boxes === 0 || (boxes < BOX_DAILY && this.random() < BOX_CHANCE)) {
         p.bump(g, u, 'hop', this.now());
-        lines.push(t`📦 Nhặt được **hộp quà** (${boxes + 1}/${BOX_DAILY} hôm nay). Đang có ${p.addStat(g, u, 'box', 1)}, gõ \`hbmo\` để mở.`);
+        lines.push(t`📦 Nhặt được **hộp quà** (${boxes + 1}/${BOX_DAILY} hôm nay). Đang có ${p.addStat(g, u, 'box', 1)}, gõ \`hbopen\` để mở.`);
       }
       if (gems.length) lines.push(`-# ${gems.map((x) => t`${x.icon} còn ${p.stat(g, u, `ngoc:${x.id}`)} lần`).join(' · ')}`);
       p.bump(g, u, 'san', this.now());
@@ -145,7 +145,7 @@ export class Hunting {
     const now = this.now();
     if (!start) {
       p.setStat(g, u, 'baydat', now);
-      return t`🪤 Đã đặt bẫy cấp ${level}: khoảng ${trapRate(level)} con mỗi giờ, đầy sau ${trapHours(level)} giờ. Gõ \`hbbay\` lúc quay lại để thu.`;
+      return t`🪤 Đã đặt bẫy cấp ${level}: khoảng ${trapRate(level)} con mỗi giờ, đầy sau ${trapHours(level)} giờ. Gõ \`hbtrap\` lúc quay lại để thu.`;
     }
     const n = Math.floor(this.#caught(level, start));
     if (!n) return t`🪤 Bẫy chưa có con nào, quay lại <t:${Math.ceil((start + HOUR / trapRate(level)) / 1000)}:R> nhé.`;
@@ -163,7 +163,7 @@ export class Hunting {
     const level = this.trapLevel(g, u);
     if (level >= TRAP_MAX) return t('Bẫy đã ở cấp cao nhất.');
     const have = p.stat(g, u, 'tinhhoa');
-    if (have < trapCost(level)) return t`Nâng bẫy lên cấp ${level + 1} cần **${t.coins(trapCost(level))}** tinh hoa, bạn có ${t.coins(have)}. Gõ \`hbhien\` để đổi thú trùng lấy tinh hoa.`;
+    if (have < trapCost(level)) return t`Nâng bẫy lên cấp ${level + 1} cần **${t.coins(trapCost(level))}** tinh hoa, bạn có ${t.coins(have)}. Gõ \`hbsac\` để đổi thú trùng lấy tinh hoa.`;
     p.tx(() => {
       p.addStat(g, u, 'tinhhoa', -trapCost(level));
       p.setStat(g, u, 'bay', level + 1);
@@ -188,7 +188,7 @@ export class Hunting {
     if (words.length > TEAM_SIZE) return t`Đội tối đa ${TEAM_SIZE} con.`;
     for (const [i, beast] of beasts.entries()) {
       const typed = words[i].replace(/[`\\]/g, '').slice(0, 20);
-      if (!beast) return t`Không có thú tên \`${typed}\`. Xem mã của từng con bằng \`hbthu\`.`;
+      if (!beast) return t`Không có thú tên \`${typed}\`. Xem mã của từng con bằng \`hbzoo\`.`;
       if (!have.has(beast.id)) return t`Bạn chưa có ${t(beast.name)}.`;
     }
     if (new Set(beasts).size < beasts.length) return t('Mỗi loài chỉ vào đội một lần.');
@@ -215,7 +215,7 @@ export class Hunting {
     const t = speak(this.store, g, u);
     const p = this.progress;
     const ours = this.team(g, u);
-    if (!ours.length) return { text: t('Bạn chưa có đội. Chọn tối đa 3 con bằng `hbdoi ga vit tho`.') };
+    if (!ours.length) return { text: t('Bạn chưa có đội. Chọn tối đa 3 con bằng `hbteam chicken duck rabbit`.') };
     if (rival === u) return { text: t('Không tự đấu với mình được.') };
     if (rival && !this.team(g, rival).length) return { text: t`<@${rival}> chưa có đội thú.` };
     const until = this.store.takeCooldown(g, u, 'dau', BATTLE_MS, this.now());

@@ -57,7 +57,7 @@ test('không chơi chung kênh với nối từ', async () => {
   await say(d, 'a', 'hbvtv');
   let reply;
   await handleCommand({ isChatInputCommand: () => true, inGuild: () => true, commandName: 'noitu', channelId: 'c', guildId: 'g',
-    options: { getSubcommand: () => 'batdau', getString: () => 'vi' }, reply: async (r) => { reply = r.content; } }, d);
+    options: { getSubcommand: () => 'start', getString: () => 'vi' }, reply: async (r) => { reply = r.content; } }, d);
   assert.match(reply, /đang chơi Vua/);
   assert.equal(d.store.game('c'), undefined);
 });
