@@ -10,19 +10,19 @@ export const FISH_ODDS = [62, 27, 9, 1.8, 0.2];
 const GRAMS = [250, 1_500, 6_000, 40_000, 250_000];
 
 export const PLACES = [
-  { id: 'ao', name: 'Ao làng', icon: '🏞️', level: 1, rate: 1, fish: [
+  { id: 'ao', en: 'pond', name: 'Ao làng', icon: '🏞️', level: 1, rate: 1, fish: [
     ['ro', '🐟', 'Cá rô', 0], ['tep', '🦐', 'Tép đồng', 0], ['oc', '🐌', 'Ốc bươu', 0], ['ung', '🥾', 'Chiếc ủng cũ', 0],
     ['chep', '🐠', 'Cá chép', 1], ['cua', '🦀', 'Cua đồng', 1], ['loc', '🐟', 'Cá lóc', 2], ['rua', '🐢', 'Rùa già', 3], ['chepvang', '🎏', 'Cá chép vàng', 4]] },
-  { id: 'song', name: 'Sông Cửu Long', icon: '🛶', level: 5, rate: 1.1, fish: [
+  { id: 'song', en: 'river', name: 'Sông Cửu Long', icon: '🛶', level: 5, rate: 1.1, fish: [
     ['linh', '🐟', 'Cá linh', 0], ['sac', '🐟', 'Cá sặc', 0], ['basa', '🐠', 'Cá basa', 1], ['tra', '🐠', 'Cá tra', 1],
     ['tomcang', '🦐', 'Tôm càng xanh', 2], ['casau', '🐊', 'Cá sấu', 3], ['rong', '🐉', 'Rồng nước', 4]] },
-  { id: 'bien', name: 'Biển Phú Quốc', icon: '🏖️', level: 12, rate: 1.2, fish: [
+  { id: 'bien', en: 'sea', name: 'Biển Phú Quốc', icon: '🏖️', level: 12, rate: 1.2, fish: [
     ['nuc', '🐟', 'Cá nục', 0], ['trich', '🐟', 'Cá trích', 0], ['muc', '🦑', 'Mực ống', 1], ['ghe', '🦀', 'Ghẹ xanh', 1],
     ['noc', '🐡', 'Cá nóc', 2], ['bachtuoc', '🐙', 'Bạch tuộc', 2], ['caheo', '🐬', 'Cá heo', 3], ['ngoctrai', '🦪', 'Trai ngọc khổng lồ', 4]] },
-  { id: 'sanho', name: 'Rạn san hô', icon: '🪸', level: 20, rate: 1.35, fish: [
+  { id: 'sanho', en: 'reef', name: 'Rạn san hô', icon: '🪸', level: 20, rate: 1.35, fish: [
     ['he', '🐠', 'Cá hề', 0], ['saobien', '⭐', 'Sao biển', 0], ['sua', '🪼', 'Sứa', 1], ['mu', '🐟', 'Cá mú', 1],
     ['tomhum', '🦞', 'Tôm hùm', 2], ['haicau', '🦭', 'Hải cẩu', 3], ['nguoica', '🧜', 'Người cá', 4]] },
-  { id: 'sau', name: 'Biển sâu', icon: '🌊', level: 30, rate: 1.5, fish: [
+  { id: 'sau', en: 'deep', name: 'Biển sâu', icon: '🌊', level: 30, rate: 1.5, fish: [
     ['denlong', '🏮', 'Cá lồng đèn', 0], ['mucma', '🦑', 'Mực ma', 0], ['kiem', '🗡️', 'Cá kiếm', 1], ['ngu', '🐟', 'Cá ngừ vây xanh', 1],
     ['cuahoangde', '🦀', 'Cua hoàng đế', 2], ['camap', '🦈', 'Cá mập', 3], ['cavoi', '🐋', 'Cá voi xanh', 4]] },
 ];
@@ -43,10 +43,10 @@ export const RODS = [
   { name: 'Cần vàng', cost: 300_000, catch: 3, luck: 0.5 },
 ];
 export const BAITS = [
-  { id: 'giun', name: 'Giun', icon: '🪱', price: 20, level: 1, catch: 1, luck: 0, xp: 0.9, chest: 1, about: '+1 cá, giảm 10% kinh nghiệm' },
-  { id: 'tom', name: 'Tôm tươi', icon: '🍤', price: 60, level: 3, catch: 0, luck: 0.35, xp: 1, chest: 1, about: 'dễ ra cá hiếm hơn' },
-  { id: 'namcham', name: 'Nam châm', icon: '🧲', price: 50, level: 8, catch: 0, luck: -0.2, xp: 1, chest: 3, about: 'gấp 3 cơ hội gặp rương, cá kém hơn' },
-  { id: 'than', name: 'Mồi thần', icon: '✨', price: 200, level: 15, catch: 1, luck: 0.4, xp: 1.2, chest: 1, about: '+1 cá, dễ ra cá hiếm, thêm 20% kinh nghiệm' },
+  { id: 'giun', en: 'worm', name: 'Giun', icon: '🪱', price: 20, level: 1, catch: 1, luck: 0, xp: 0.9, chest: 1, about: '+1 cá, giảm 10% kinh nghiệm' },
+  { id: 'tom', en: 'shrimp', name: 'Tôm tươi', icon: '🍤', price: 60, level: 3, catch: 0, luck: 0.35, xp: 1, chest: 1, about: 'dễ ra cá hiếm hơn' },
+  { id: 'namcham', en: 'magnet', name: 'Nam châm', icon: '🧲', price: 50, level: 8, catch: 0, luck: -0.2, xp: 1, chest: 3, about: 'gấp 3 cơ hội gặp rương, cá kém hơn' },
+  { id: 'than', en: 'magic', name: 'Mồi thần', icon: '✨', price: 200, level: 15, catch: 1, luck: 0.4, xp: 1.2, chest: 1, about: '+1 cá, dễ ra cá hiếm, thêm 20% kinh nghiệm' },
 ];
 export const CHARMS = [
   { id: 'tai', name: 'Bùa Tài Lộc', icon: '🧧', about: '+2% giá bán cá mỗi cấp' },

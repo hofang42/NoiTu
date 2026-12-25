@@ -1,5 +1,6 @@
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder } from 'discord.js';
-import { COIN, VTV_COINS, VTV_WIN_COINS, formatCoins } from './economy.js';
+import { COIN, VTV_COINS, VTV_WIN_COINS } from './economy.js';
+import { speak } from './lang.js';
 import { key, parse } from './text.js';
 
 export const VTV_NEXT = 'vtv:next';
@@ -29,8 +30,8 @@ export function scramble(word, random = Math.random) {
 export const vtvReward = (ms, hinted) =>
   Math.round(VTV_COINS * (1 - Math.min(ms, VTV_MS) / VTV_MS / 2) * (hinted ? 0.8 : 1) / 10) * 10;
 
-const nextButton = () => [new ActionRowBuilder().addComponents(
-  new ButtonBuilder().setCustomId(VTV_NEXT).setLabel('Câu tiếp theo').setStyle(ButtonStyle.Primary))];
+const nextButton = (t) => [new ActionRowBuilder().addComponents(
+  new ButtonBuilder().setCustomId(VTV_NEXT).setLabel(t('Câu tiếp theo')).setStyle(ButtonStyle.Primary))];
 const quiet = { allowedMentions: { parse: [], repliedUser: false } };
 
 /**
@@ -65,7 +66,8 @@ export class VuaTiengViet {
     const match = this.#matches.get(channelId);
     if (!match) return false;
     const { round } = match;
-    await this.#finish(match, `🛑 Đã dừng.${round ? ` Đáp án là **${round.answer}**.` : ''}`);
+    const t = speak(this.store, match.guildId);
+    await this.#finish(match, t`🛑 Đã dừng.${round ? t` Đáp án là **${round.answer}**.` : ''}`);
     return true;
   }
 
@@ -99,16 +101,17 @@ export class VuaTiengViet {
   }
 
   async #ask(match) {
+    const t = speak(this.store, match.guildId);
     const answer = this.#word(match);
     const round = { answer, at: this.now(), hinted: false };
     match.round = round;
     match.played++;
     const embed = new EmbedBuilder().setColor(0xe67e22)
-      .setTitle(`👑 Vua Tiếng Việt${match.rounds > 1 ? ` · Câu ${match.played}/${match.rounds}` : ''}`)
+      .setTitle(t`👑 Vua Tiếng Việt${match.rounds > 1 ? t` · Câu ${match.played}/${match.rounds}` : ''}`)
       .setDescription([
         `# ${scramble(answer, this.random).join(' / ')}`,
-        `Ghép các chữ trên thành **từ có 2 tiếng** rồi nhắn vào kênh. Giải càng nhanh càng nhiều xu, tối đa **${formatCoins(VTV_COINS)}** ${COIN}.`,
-        `Bạn có ${VTV_MS / 1000} giây.`,
+        t`Ghép các chữ trên thành **từ có 2 tiếng** rồi nhắn vào kênh. Giải càng nhanh càng nhiều xu, tối đa **${t.coins(VTV_COINS)}** ${COIN}.`,
+        t`Bạn có ${VTV_MS / 1000} giây.`,
       ].join('\n'));
     await this.post(match.channelId, { embeds: [embed], ...quiet });
     if (!this.#is(match, round)) return; // có người giải xong ngay trong lúc gửi câu
@@ -118,14 +121,16 @@ export class VuaTiengViet {
   #hint(match, round) {
     if (!this.#is(match, round)) return;
     round.hinted = true;
+    const t = speak(this.store, match.guildId);
     this.#later(match, () => this.#expire(match, round), VTV_MS - VTV_HINT_MS);
     const hint = round.answer.split(' ').map((s) => [...s].map((c, i) => (i ? '\\_' : c)).join(' ')).join('   ');
-    return this.#tell(match, `💡 Gợi ý: **${hint}**`);
+    return this.#tell(match, t`💡 Gợi ý: **${hint}**`);
   }
 
   async #expire(match, round) {
     if (!this.#is(match, round)) return;
-    const text = `⏰ Hết giờ! Đáp án là **${round.answer}**.`;
+    const t = speak(this.store, match.guildId);
+    const text = t`⏰ Hết giờ! Đáp án là **${round.answer}**.`;
     if (match.rounds > 1 && match.played < match.rounds) {
       this.#pause(match);
       return this.#tell(match, text);
@@ -142,18 +147,19 @@ export class VuaTiengViet {
 
   /** `completed`: câu cuối đã giải xong hoặc hết giờ, không phải bị dừng giữa chừng. */
   #finish(match, text, completed = false) {
+    const t = speak(this.store, match.guildId);
     this.#drop(match);
     const lines = text ? [text] : [];
     if (match.rounds > 1) {
       const board = [...match.scores].sort((a, b) => b[1].coins - a[1].coins);
-      lines.push('\n🏁 **Kết quả trận**', board.map(([id, s], i) => `${i + 1}. <@${id}>: ${s.right} câu, ${formatCoins(s.coins)} ${COIN}`).join('\n') || 'Không ai giải được câu nào.');
+      lines.push(t('\n🏁 **Kết quả trận**'), board.map(([id, s], i) => t`${i + 1}. <@${id}>: ${s.right} câu, ${t.coins(s.coins)} ${COIN}`).join('\n') || t('Không ai giải được câu nào.'));
       // Phải có người thi cùng và chơi hết trận mới có thưởng thêm.
       if (board.length > 1 && completed) {
         this.store.addCoins(match.guildId, board[0][0], VTV_WIN_COINS);
-        lines.push(`👑 <@${board[0][0]}> là Vua Tiếng Việt, thưởng thêm **${formatCoins(VTV_WIN_COINS)}** ${COIN}!`);
+        lines.push(t`👑 <@${board[0][0]}> là Vua Tiếng Việt, thưởng thêm **${t.coins(VTV_WIN_COINS)}** ${COIN}!`);
       }
     }
-    return this.post(match.channelId, { content: lines.join('\n'), components: match.rounds > 1 ? [] : nextButton(), ...quiet });
+    return this.post(match.channelId, { content: lines.join('\n'), components: match.rounds > 1 ? [] : nextButton(t), ...quiet });
   }
 
   /** true nếu tin nhắn là đáp án đúng. Nhận cả từ khác trong từ điển ghép từ đúng bộ chữ đó. */
@@ -164,6 +170,7 @@ export class VuaTiengViet {
     if (!word || signature(word) !== signature(round.answer)) return false;
     if (key(word) !== key(round.answer) && !this.dict.has('vi', word)) return false;
     const id = message.author.id;
+    const t = speak(this.store, match.guildId);
     const coins = vtvReward(this.now() - round.at, round.hinted);
     this.store.addCoins(match.guildId, id, coins);
     this.progress.bump(match.guildId, id, 'vtv', this.now());
@@ -173,8 +180,8 @@ export class VuaTiengViet {
     if (more) this.#pause(match);
     else this.#drop(match);
     await message.reply({
-      content: `🎉 <@${id}> đúng rồi! Từ cần tìm là **${key(word)}**. +${formatCoins(coins)} ${COIN}`,
-      components: match.rounds > 1 ? [] : nextButton(), ...quiet,
+      content: t`🎉 <@${id}> đúng rồi! Từ cần tìm là **${key(word)}**. +${t.coins(coins)} ${COIN}`,
+      components: match.rounds > 1 ? [] : nextButton(t), ...quiet,
     }).catch((e) => console.error('Không trả lời được:', e.message)); // tin bị xoá thì vẫn phải tổng kết trận
     if (match.rounds > 1 && !more) await this.#finish(match, '', true);
     return true;

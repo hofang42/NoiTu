@@ -56,6 +56,7 @@ export class Store {
       CREATE TABLE IF NOT EXISTS rods (
         guild_id TEXT NOT NULL, user_id TEXT NOT NULL, level INTEGER NOT NULL,
         PRIMARY KEY (guild_id, user_id)) WITHOUT ROWID;
+      CREATE TABLE IF NOT EXISTS langs (scope TEXT PRIMARY KEY, lang TEXT NOT NULL) WITHOUT ROWID;
       CREATE TABLE IF NOT EXISTS wild_channels (channel_id TEXT PRIMARY KEY, guild_id TEXT NOT NULL) WITHOUT ROWID;
     `);
     // Database tạo trước khi có luật 50 lượt chưa có cột này.
@@ -141,6 +142,15 @@ export class Store {
       this.#run('DELETE FROM used WHERE channel_id = ?', channelId);
       this.#run('DELETE FROM tails WHERE channel_id = ?', channelId);
     });
+  }
+
+  // --- Ngôn ngữ bot trả lời. `scope` là ID server hoặc ID người dùng.
+  langOf(scope) { return this.#get('SELECT lang FROM langs WHERE scope = ?', scope)?.lang ?? null; }
+  /** Lựa chọn của người dùng, không có thì theo server, không có nữa thì tiếng Việt. */
+  lang(guildId, userId) { return (userId && this.langOf(userId)) ?? (guildId && this.langOf(guildId)) ?? 'vi'; }
+  setLang(scope, lang) {
+    if (lang === null) this.#run('DELETE FROM langs WHERE scope = ?', scope);
+    else this.#run('INSERT OR REPLACE INTO langs VALUES (?, ?)', scope, lang);
   }
 
   // --- Ví xu: ví chưa có thì coi như đang có START_COINS.

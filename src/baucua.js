@@ -2,7 +2,8 @@ import { randomInt } from 'node:crypto';
 import {
   ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, ModalBuilder, TextInputBuilder, TextInputStyle,
 } from 'discord.js';
-import { ANIMAL, ANIMALS, BET_MAX, BET_MIN, ROUND_MS, formatCoins, parseAmount, payout } from './economy.js';
+import { ANIMAL, ANIMALS, BET_MAX, BET_MIN, ROUND_MS, parseAmount, payout } from './economy.js';
+import { VI, speak } from './lang.js';
 
 export const BUTTON_PREFIX = 'bc:';
 export const MODAL_PREFIX = 'bcbet:';
@@ -37,7 +38,7 @@ export class BauCua {
     const endsAt = this.now() + ROUND_MS;
     if (!this.store.bcOpen(channelId, guildId, endsAt)) return false;
     try {
-      const messageId = await post(channelId, this.board(endsAt));
+      const messageId = await post(channelId, this.board(endsAt, false, speak(this.store, guildId)));
       this.store.bcSetMessage(channelId, messageId);
       if (via.edit && via.followUp && via.editFollowUp) this.#via.set(channelId, via);
     } catch (e) {
@@ -79,22 +80,23 @@ export class BauCua {
     const done = this.store.bcSettle(channelId, (b) => payout(b.amount, hits(b.animal)));
     if (!done) return null;
     const { round, bets } = done;
+    const t = speak(this.store, round.guild_id);
     const via = this.#via.get(channelId);
     this.#via.delete(channelId);
     // Bot tắt ngay lúc mở ván, bảng chưa kịp đăng: không ai cược được, huỷ lặng lẽ.
     if (!round.message_id && !bets.length) return { dice, bets };
     if (round.message_id) {
-      const board = this.board(round.ends_at, true);
+      const board = this.board(round.ends_at, true, t);
       await (via ? via.edit(board) : this.edit(channelId, round.message_id, board))
         .catch((e) => console.error('Không khoá được bảng bầu cua:', e.message));
     }
-    await this.#reveal(channelId, via, dice, bets);
+    await this.#reveal(channelId, via, dice, bets, t);
     return { dice, bets };
   }
 
   /** Đăng bát đang xóc, lật lần lượt từng con, con cuối kèm tổng kết. */
-  async #reveal(channelId, via, dice, bets) {
-    const shaking = this.result(dice, bets, 0);
+  async #reveal(channelId, via, dice, bets, t) {
+    const shaking = this.result(dice, bets, 0, t);
     let edit;
     if (via) {
       try {
@@ -108,7 +110,7 @@ export class BauCua {
     }
     await this.sleep(SHAKE_MS);
     for (let shown = 1; shown <= dice.length; shown++) {
-      const msg = this.result(dice, bets, shown);
+      const msg = this.result(dice, bets, shown, t);
       if (shown < dice.length) {
         await edit(msg).catch((e) => console.error('Không lật được con bầu cua:', e.message));
         await this.sleep(REVEAL_MS);
@@ -119,19 +121,19 @@ export class BauCua {
     }
   }
 
-  board(endsAt, closed = false) {
+  board(endsAt, closed = false, t = VI) {
     const embed = new EmbedBuilder()
       .setColor(closed ? 0x4f545c : 0x3498db)
-      .setTitle('Bầu Cua Tôm Cá 🔥🔥🔥')
+      .setTitle(t('Bầu Cua Tôm Cá 🔥🔥🔥'))
       .setDescription(closed
-        ? 'Ván đã kết thúc. Gõ `/baucua` để mở ván mới.'
+        ? t('Ván đã kết thúc. Gõ `/baucua` để mở ván mới.')
         : [
-          `Chọn **bầu, cua, tôm, cá, gà** hoặc **nai** rồi nhập số xu muốn cược (${formatCoins(BET_MIN)} đến ${formatCoins(BET_MAX)} ${COIN}).`,
-          'Cược được nhiều con. Mỗi con trúng trả 1 lần tiền cược, kèm hoàn lại tiền gốc.',
-          `⏳ Lắc <t:${Math.ceil(endsAt / 1000)}:R>.`,
+          t`Chọn **bầu, cua, tôm, cá, gà** hoặc **nai** rồi nhập số xu muốn cược (${t.coins(BET_MIN)} đến ${t.coins(BET_MAX)} ${COIN}).`,
+          t('Cược được nhiều con. Mỗi con trúng trả 1 lần tiền cược, kèm hoàn lại tiền gốc.'),
+          t`⏳ Lắc <t:${Math.ceil(endsAt / 1000)}:R>.`,
         ].join('\n'));
     const button = (a) => {
-      const b = new ButtonBuilder().setCustomId(BUTTON_PREFIX + a.id).setLabel(a.name)
+      const b = new ButtonBuilder().setCustomId(BUTTON_PREFIX + a.id).setLabel(t(a.name))
         .setStyle(ButtonStyle.Primary).setDisabled(closed);
       const e = this.emoji(a.id);
       return e ? b.setEmoji(e) : b.setEmoji({ name: a.fallback });
@@ -144,43 +146,43 @@ export class BauCua {
    * Tin kết quả khi đã lật `shown` con: ô chưa lật là bát đang xóc, đủ 3 con thì kèm tổng kết.
    * Dòng trên chỉ có emoji để Discord hiện cỡ lớn; chữ để trong khung bên dưới.
    */
-  result(dice, bets, shown = dice.length) {
+  result(dice, bets, shown = dice.length, t = VI) {
     const quiet = { allowedMentions: { parse: [] } };
     const content = dice.map((d, i) => (i < shown ? this.icon(d) : this.bowl(i))).join(' ');
     if (shown < dice.length) {
-      const status = new EmbedBuilder().setColor(0xc0392b).setDescription(shown ? `Mở bát thứ ${shown}...` : 'Đang xóc dĩa...');
+      const status = new EmbedBuilder().setColor(0xc0392b).setDescription(shown ? t`Mở bát thứ ${shown}...` : t('Đang xóc dĩa...'));
       return { content, embeds: [status], ...quiet };
     }
     const lines = bets.map((b) => {
-      const name = `**${ANIMAL[b.animal].name.toLowerCase()} ${formatCoins(b.amount)}** ${COIN}`;
+      const name = `**${t(ANIMAL[b.animal].name).toLowerCase()} ${t.coins(b.amount)}** ${COIN}`;
       return b.prize
-        ? `<@${b.user_id}> đã cược ${name} và **thắng ${formatCoins(b.prize - b.amount)}** ${COIN}`
-        : `<@${b.user_id}> đã cược ${name} và **thua ${formatCoins(b.amount)}** ${COIN}`;
+        ? t`<@${b.user_id}> đã cược ${name} và **thắng ${t.coins(b.prize - b.amount)}** ${COIN}`
+        : t`<@${b.user_id}> đã cược ${name} và **thua ${t.coins(b.amount)}** ${COIN}`;
     });
-    const embed = new EmbedBuilder().setColor(0xf1c40f).setTitle('Tổng kết')
-      .setDescription(lines.join('\n') || 'Ván này không có ai cược.');
+    const embed = new EmbedBuilder().setColor(0xf1c40f).setTitle(t('Tổng kết'))
+      .setDescription(lines.join('\n') || t('Ván này không có ai cược.'));
     return { content, embeds: [embed], ...quiet };
   }
 }
 
-export function betModal(animal, messageId, coins) {
+export function betModal(animal, messageId, coins, t = VI) {
   const input = new TextInputBuilder().setCustomId('amount').setStyle(TextInputStyle.Short).setRequired(true)
-    .setLabel(`Số xu cược (bạn đang có ${formatCoins(coins)})`.slice(0, 45))
-    .setPlaceholder(`${formatCoins(BET_MIN)} đến ${formatCoins(BET_MAX)}, ví dụ 1000 hoặc 1k`).setMaxLength(12);
+    .setLabel(t`Số xu cược (bạn đang có ${t.coins(coins)})`.slice(0, 45))
+    .setPlaceholder(t`${t.coins(BET_MIN)} đến ${t.coins(BET_MAX)}, ví dụ 1000 hoặc 1k`).setMaxLength(12);
   return new ModalBuilder().setCustomId(`${MODAL_PREFIX}${animal}:${messageId}`)
-    .setTitle(`Cược vào ${ANIMAL[animal].name}`)
+    .setTitle(t`Cược vào ${t(ANIMAL[animal].name)}`)
     .addComponents(new ActionRowBuilder().addComponents(input));
 }
 
-export function betReply(animal, r) {
-  const name = ANIMAL[animal]?.name ?? '';
+export function betReply(animal, r, t = VI) {
+  const name = ANIMAL[animal] ? t(ANIMAL[animal].name) : '';
   switch (r.error) {
-    case undefined: return `Đã cược **${formatCoins(r.total)}** ${COIN} vào **${name}**. Còn lại ${formatCoins(r.coins)} ${COIN}.`;
-    case 'closed': return 'Ván này đã kết thúc. Gõ `/baucua` để mở ván mới.';
-    case 'format': return 'Số xu không hợp lệ. Nhập số như 1000, 1.000 hoặc 1k.';
-    case 'range': return `Mỗi lần cược từ ${formatCoins(BET_MIN)} đến ${formatCoins(BET_MAX)} ${COIN}.`;
-    case 'max': return `Mỗi con cược tối đa ${formatCoins(BET_MAX)} ${COIN}. Bạn đã cược ${formatCoins(r.total)} vào ${name}.`;
-    case 'poor': return `Bạn chỉ còn ${formatCoins(r.coins)} ${COIN}. Chơi nối từ để kiếm thêm nhé.`;
+    case undefined: return t`Đã cược **${t.coins(r.total)}** ${COIN} vào **${name}**. Còn lại ${t.coins(r.coins)} ${COIN}.`;
+    case 'closed': return t('Ván này đã kết thúc. Gõ `/baucua` để mở ván mới.');
+    case 'format': return t('Số xu không hợp lệ. Nhập số như 1000, 1.000 hoặc 1k.');
+    case 'range': return t`Mỗi lần cược từ ${t.coins(BET_MIN)} đến ${t.coins(BET_MAX)} ${COIN}.`;
+    case 'max': return t`Mỗi con cược tối đa ${t.coins(BET_MAX)} ${COIN}. Bạn đã cược ${t.coins(r.total)} vào ${name}.`;
+    case 'poor': return t`Bạn chỉ còn ${t.coins(r.coins)} ${COIN}. Chơi nối từ để kiếm thêm nhé.`;
   }
-  return 'Không cược được.';
+  return t('Không cược được.');
 }

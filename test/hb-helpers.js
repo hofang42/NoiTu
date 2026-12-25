@@ -36,7 +36,7 @@ export async function say(d, user, content, { admin = false, mentions = [] } = {
   const out = { reactions: [], replies: [] };
   await handleChat({
     id: crypto.randomUUID(), author: { id: user, bot: false, username: user }, inGuild: () => true, channelId: 'c', guildId: 'g', content,
-    member: { displayName: user, permissions: { has: (p) => admin && p === PermissionFlagsBits.ManageChannels } },
+    member: { displayName: user, permissions: { has: (p) => admin && [PermissionFlagsBits.ManageChannels, PermissionFlagsBits.ManageGuild].includes(p) } },
     mentions: { users: new Map(mentions.map((id) => [id, { id, bot: false }])) },
     react: async (e) => out.reactions.push(e), channel: { send: async () => {} },
     reply: async (m) => {

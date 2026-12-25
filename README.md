@@ -56,8 +56,11 @@ Gõ `hbhelp` để xem lệnh ngay trong Discord. Có thể viết liền như `
 | `hbdoi ga vit tho`, `hbdau`, `hbdau @bạn` | Chọn đội 3 con, đấu nhận xu theo chuỗi thắng, đấu giao hữu |
 | `hbban thu`, `hbhien`, `hbbay`, `hbbay nang` | Bán thú trùng, đổi thú trùng lấy tinh hoa, đặt và thu bẫy, nâng bẫy |
 | `hbthu bat`, `hbthu tat` | Bật hoặc tắt thú tự xuất hiện trong kênh. Cần quyền Quản lý kênh |
+| `hblang en`, `hblang me en` | Đổi ngôn ngữ của server (cần quyền Quản lý server) hoặc chỉ cho mình bạn. Có `vi` và `en`, `hblang me auto` để theo server |
 | `hbbc` | Mở bầu cua |
 | `hbmasoi`, `hbmasoi dung` | Mở phòng Ma Sói cho 5–15 người hoặc dừng ván nếu là chủ phòng hay quản lý kênh |
+
+Lệnh nào cũng có tên tiếng Anh, ví dụ `hbfish`, `hbhunt`, `hbzoo`, `hbteam chicken duck rabbit`; gõ `hbhelp` khi đang dùng tiếng Anh để xem đủ. Tin chung cho cả kênh (Ma Sói, Vua Tiếng Việt, bầu cua, thú hoang) theo ngôn ngữ của server. Luật và lời nhắc của nối từ theo ngôn ngữ của ván. Bản dịch nằm ở `src/en.js`, thiếu câu nào thì `npm test` báo câu đó.
 
 Mọi con số (tỉ lệ, giá, thời gian chờ, cấp) của câu cá và săn thú nằm trong `src/loot.js`.
 

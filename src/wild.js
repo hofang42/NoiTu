@@ -1,5 +1,6 @@
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder } from 'discord.js';
-import { COIN, formatCoins } from './economy.js';
+import { COIN } from './economy.js';
+import { speak } from './lang.js';
 import { BEASTS, TIERS, WILD_ODDS, draw, pick } from './loot.js';
 
 export const WILD_PREFIX = 'wild:';
@@ -22,7 +23,7 @@ export class Wild {
     Object.assign(this, { store, hunting, post, edit, random, now, setTimer, clearTimer });
   }
 
-  async tick({ channelId, author }) {
+  async tick({ channelId, guildId, author }) {
     if (!this.store.isWildChannel(channelId)) return false;
     let talk = this.#talk.get(channelId);
     if (!talk) this.#talk.set(channelId, talk = { count: 0, people: new Map(), last: this.now() });
@@ -33,18 +34,19 @@ export class Wild {
     }
     if (talk.count < MIN_MESSAGES || talk.people.size < 2 || this.now() - talk.last < WILD_GAP_MS || this.random() >= CHANCE) return false;
     this.#talk.set(channelId, { count: 0, people: new Map(), last: this.now() });
-    await this.spawn(channelId);
+    await this.spawn(channelId, guildId);
     return true;
   }
 
-  async spawn(channelId) {
+  async spawn(channelId, guildId) {
+    const t = speak(this.store, guildId);
     const beast = draw(BEASTS, WILD_ODDS, this.random);
     const id = crypto.randomUUID().slice(0, 8);
     const wild = { beast, channelId, chasers: new Set() };
     this.#loose.set(id, wild);
     try {
-      wild.sent = this.post(channelId, this.#board(beast,
-        `Một con **${beast.name}** (${TIERS[beast.tier]}) vừa xuất hiện!\nNhiều người cùng bấm thì chọn ngẫu nhiên một người bắt được.`, id));
+      wild.sent = this.post(channelId, this.#board(t, beast,
+        t`Một con **${t(beast.name)}** (${t(TIERS[beast.tier])}) vừa xuất hiện!\nNhiều người cùng bấm thì chọn ngẫu nhiên một người bắt được.`, id));
       await wild.sent;
     } catch (e) {
       this.#loose.delete(id);
@@ -53,7 +55,7 @@ export class Wild {
     if (wild.chasers.size) return; // có người bấm ngay trong lúc gửi
     wild.timer = this.setTimer(() => {
       if (wild.chasers.size || !this.#loose.delete(id)) return;
-      return this.#show(wild, this.#board(beast, `**${beast.name}** đã chạy mất.`));
+      return this.#show(wild, this.#board(t, beast, t`**${t(beast.name)}** đã chạy mất.`));
     }, WILD_STAY_MS);
   }
 
@@ -65,20 +67,21 @@ export class Wild {
       console.error('Không sửa được tin thú hoang:', e.message);
     }
   }
-  #board(beast, text, id) {
+  #board(t, beast, text, id) {
     const embed = new EmbedBuilder().setColor(id ? 0x2ecc71 : 0x4f545c).setDescription(`# ${beast.icon}\n${text}`);
     const components = id ? [new ActionRowBuilder().addComponents(
-      new ButtonBuilder().setCustomId(WILD_PREFIX + id).setLabel('Bắt!').setStyle(ButtonStyle.Success))] : [];
+      new ButtonBuilder().setCustomId(WILD_PREFIX + id).setLabel(t('Bắt!')).setStyle(ButtonStyle.Success))] : [];
     return { embeds: [embed], components, allowedMentions: { parse: [] } };
   }
 
   /** Ghi tên người đuổi theo. Trả về lời báo lỗi, hoặc null nếu đã ghi tên. */
   chase(id, guildId, userId) {
+    const t = speak(this.store, guildId, userId);
     const wild = this.#loose.get(id);
-    if (!wild) return 'Chậm mất rồi, con này không còn ở đây.';
-    if (wild.chasers.has(userId)) return 'Bạn đang đuổi theo con này rồi.';
+    if (!wild) return t('Chậm mất rồi, con này không còn ở đây.');
+    if (wild.chasers.has(userId)) return t('Bạn đang đuổi theo con này rồi.');
     const until = this.store.cooldown(guildId, userId, 'bat');
-    if (until > this.now()) return `Bạn vừa bắt một con, nghỉ tới <t:${Math.ceil(until / 1000)}:R> nhé.`;
+    if (until > this.now()) return t`Bạn vừa bắt một con, nghỉ tới <t:${Math.ceil(until / 1000)}:R> nhé.`;
     wild.chasers.add(userId);
     if (wild.chasers.size === 1) {
       this.clearTimer(wild.timer);
@@ -88,13 +91,14 @@ export class Wild {
   }
 
   #settle(id, wild, guildId) {
+    const t = speak(this.store, guildId);
     this.#loose.delete(id);
     const { beast, chasers } = wild;
     const winner = pick([...chasers], this.random);
     this.store.takeCooldown(guildId, winner, 'bat', WILD_REST_MS, this.now());
     const { count, bonus } = this.hunting.collect(guildId, winner, beast);
-    const crowd = chasers.size > 1 ? ` (${chasers.size} người cùng đuổi)` : '';
-    return this.#show(wild, this.#board(beast, `<@${winner}> đã bắt được **${beast.name}** (${TIERS[beast.tier]})${crowd}!${
-      bonus ? `\n🆕 Loài mới! Thưởng **${formatCoins(bonus)}** ${COIN}.` : `\nĐang có ${count} con.`}`));
+    const crowd = chasers.size > 1 ? t` (${chasers.size} người cùng đuổi)` : '';
+    return this.#show(wild, this.#board(t, beast, t`<@${winner}> đã bắt được **${t(beast.name)}** (${t(TIERS[beast.tier])})${crowd}!${
+      bonus ? t`\n🆕 Loài mới! Thưởng **${t.coins(bonus)}** ${COIN}.` : t`\nĐang có ${count} con.`}`));
   }
 }

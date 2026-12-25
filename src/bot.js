@@ -5,7 +5,8 @@ import {
 import { EN_MIN_LETTERS, LANGS, parse, key, tail } from './text.js';
 import { FALLBACK, loadAnimals, loadReactions } from './emoji.js';
 import { BUTTON_PREFIX, MODAL_PREFIX, BauCua, betModal, betReply } from './baucua.js';
-import { COIN, GIFT_DAILY, formatCoins, giftReply, parseAmount } from './economy.js';
+import { COIN, GIFT_DAILY, giftReply, parseAmount } from './economy.js';
+import { EN_T, VI, speak } from './lang.js';
 import { REUSE_AFTER } from './store.js';
 import { TAIL_WINS } from './game.js';
 import { handlePrefix } from './prefix.js';
@@ -160,62 +161,66 @@ export async function handleQuestion(reaction, user, deps) {
   }
 }
 
+/** Đặt tên và mô tả. Ai dùng Discord tiếng Anh thì thấy mô tả tiếng Anh. */
+function named(builder, name, text) {
+  const say = typeof text === 'function' ? text : (t) => t(text);
+  return builder.setName(name).setDescription(say(VI)).setDescriptionLocalizations({ 'en-US': say(EN_T), 'en-GB': say(EN_T) });
+}
 const langOption = (required) => (o) =>
-  o.setName('ngonngu').setDescription('Ngôn ngữ').setRequired(required)
+  named(o, 'ngonngu', 'Ngôn ngữ').setRequired(required)
     .addChoices(...Object.entries(LANGS).map(([value, name]) => ({ name, value })));
 
-export const command = new SlashCommandBuilder()
-  .setName('noitu')
-  .setDescription('Trò chơi nối từ')
+export const command = named(new SlashCommandBuilder(), 'noitu', 'Trò chơi nối từ')
   .setContexts(InteractionContextType.Guild)
-  .addSubcommand((s) => s.setName('batdau').setDescription('Mở ván trong kênh này').addStringOption(langOption(true)))
-  .addSubcommand((s) => s.setName('dung').setDescription('Dừng ván trong kênh này'))
-  .addSubcommand((s) => s.setName('tu').setDescription('Xem từ hiện tại'))
-  .addSubcommand((s) => s.setName('bxh').setDescription('Bảng xếp hạng').addStringOption(langOption(false)))
-  .addSubcommand((s) => s.setName('themtu').setDescription('Thêm từ còn thiếu (cần quyền Quản lý kênh)')
-    .addStringOption((o) => o.setName('tu').setDescription('Từ cần thêm').setRequired(true).setMaxLength(60)))
-  .addSubcommand((s) => s.setName('xoatu').setDescription('Xoá từ đã thêm bằng themtu (cần quyền Quản lý kênh)')
-    .addStringOption((o) => o.setName('tu').setDescription('Từ cần xoá').setRequired(true).setMaxLength(60))
+  .addSubcommand((s) => named(s, 'batdau', 'Mở ván trong kênh này').addStringOption(langOption(true)))
+  .addSubcommand((s) => named(s, 'dung', 'Dừng ván trong kênh này'))
+  .addSubcommand((s) => named(s, 'tu', 'Xem từ hiện tại'))
+  .addSubcommand((s) => named(s, 'bxh', 'Bảng xếp hạng').addStringOption(langOption(false)))
+  .addSubcommand((s) => named(s, 'themtu', 'Thêm từ còn thiếu (cần quyền Quản lý kênh)')
+    .addStringOption((o) => named(o, 'tu', 'Từ cần thêm').setRequired(true).setMaxLength(60)))
+  .addSubcommand((s) => named(s, 'xoatu', 'Xoá từ đã thêm bằng themtu (cần quyền Quản lý kênh)')
+    .addStringOption((o) => named(o, 'tu', 'Từ cần xoá').setRequired(true).setMaxLength(60))
     .addStringOption(langOption(false)))
-  .addSubcommand((s) => s.setName('dsthem').setDescription('Xem các từ server đã thêm').addStringOption(langOption(false)));
+  .addSubcommand((s) => named(s, 'dsthem', 'Xem các từ server đã thêm').addStringOption(langOption(false)));
 
 export const economyCommands = [
-  new SlashCommandBuilder().setName('baucua').setDescription('Mở ván bầu cua tôm cá trong kênh này')
+  named(new SlashCommandBuilder(), 'baucua', 'Mở ván bầu cua tôm cá trong kênh này')
     .setContexts(InteractionContextType.Guild),
-  new SlashCommandBuilder().setName('vi').setDescription('Xem số xu của bạn').setContexts(InteractionContextType.Guild),
-  new SlashCommandBuilder().setName('bxhxu').setDescription('Ai nhiều xu nhất server').setContexts(InteractionContextType.Guild),
-  new SlashCommandBuilder().setName('choxu').setDescription(`Cho người khác xu (mỗi ngày tối đa ${formatCoins(GIFT_DAILY)})`)
+  named(new SlashCommandBuilder(), 'vi', 'Xem số xu của bạn').setContexts(InteractionContextType.Guild),
+  named(new SlashCommandBuilder(), 'bxhxu', 'Ai nhiều xu nhất server').setContexts(InteractionContextType.Guild),
+  named(new SlashCommandBuilder(), 'choxu', (t) => t`Cho người khác xu (mỗi ngày tối đa ${t.coins(GIFT_DAILY)})`)
     .setContexts(InteractionContextType.Guild)
-    .addUserOption((o) => o.setName('nguoi').setDescription('Người nhận').setRequired(true))
-    .addStringOption((o) => o.setName('so').setDescription('Số xu, ví dụ 5000, 5.000 hoặc 5k').setRequired(true).setMaxLength(12)),
+    .addUserOption((o) => named(o, 'nguoi', 'Người nhận').setRequired(true))
+    .addStringOption((o) => named(o, 'so', 'Số xu, ví dụ 5000, 5.000 hoặc 5k').setRequired(true).setMaxLength(12)),
 ];
 
 /** Lệnh /baucua, /vi, /bxhxu, nút chọn con vật và ô nhập số xu. */
 export async function handleEconomy(interaction, { store, baucua }) {
   if (!interaction.inGuild()) return;
   const { channelId, guildId, user } = interaction;
+  const t = speak(store, guildId, user.id);
   const whisper = (content) => interaction.reply({ content, flags: MessageFlags.Ephemeral });
 
   if (interaction.isChatInputCommand()) {
     if (interaction.commandName === 'vi') {
       const { sent, received } = store.giftedToday(guildId, user.id, baucua.now());
       return whisper([
-        `Bạn đang có **${formatCoins(store.coins(guildId, user.id))}** ${COIN}. Nối từ đúng để kiếm thêm, gõ \`/baucua\` để cược.`,
-        `Hôm nay còn cho được **${formatCoins(GIFT_DAILY - sent)}** và nhận được **${formatCoins(GIFT_DAILY - received)}** ${COIN}.`,
+        t`Bạn đang có **${t.coins(store.coins(guildId, user.id))}** ${COIN}. Nối từ đúng để kiếm thêm, gõ \`/baucua\` để cược.`,
+        t`Hôm nay còn cho được **${t.coins(GIFT_DAILY - sent)}** và nhận được **${t.coins(GIFT_DAILY - received)}** ${COIN}.`,
       ].join('\n'));
     }
     if (interaction.commandName === 'choxu') {
       const to = interaction.options.getUser('nguoi', true);
-      if (to.bot) return whisper('Không cho bot xu được.');
+      if (to.bot) return whisper(t('Không cho bot xu được.'));
       const amount = parseAmount(interaction.options.getString('so', true));
-      if (amount === null) return whisper('Số xu không hợp lệ. Nhập số như 5000, 5.000 hoặc 5k.');
+      if (amount === null) return whisper(t('Số xu không hợp lệ. Nhập số như 5000, 5.000 hoặc 5k.'));
       const r = store.gift({ guildId, from: user.id, to: to.id, amount, now: baucua.now() });
-      if (r.error) return interaction.reply({ content: giftReply(r, to.id), flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
-      return interaction.reply({ content: `<@${user.id}> đã cho <@${to.id}> **${formatCoins(amount)}** ${COIN}.`, allowedMentions: { parse: [] } });
+      if (r.error) return interaction.reply({ content: giftReply(r, to.id, t), flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
+      return interaction.reply({ content: t`<@${user.id}> đã cho <@${to.id}> **${t.coins(amount)}** ${COIN}.`, allowedMentions: { parse: [] } });
     }
     if (interaction.commandName === 'bxhxu') {
-      const list = store.richest(guildId).map((r, i) => `${i + 1}. <@${r.user_id}>: ${formatCoins(r.coins)} 🪙`).join('\n');
-      return interaction.reply({ content: `💰 **Bảng xếp hạng xu**\n${list || 'Chưa có ai.'}`, allowedMentions: { parse: [] } });
+      const list = store.richest(guildId).map((r, i) => `${i + 1}. <@${r.user_id}>: ${t.coins(r.coins)} 🪙`).join('\n');
+      return interaction.reply({ content: t`💰 **Bảng xếp hạng xu**\n${list || t('Chưa có ai.')}`, allowedMentions: { parse: [] } });
     }
     if (interaction.commandName === 'baucua') {
       // Bảng là câu trả lời của lệnh, nên bot không cần quyền gửi tin để mở ván.
@@ -225,7 +230,7 @@ export async function handleEconomy(interaction, { store, baucua }) {
         followUp: async (msg) => (await interaction.followUp(msg)).id,
         editFollowUp: (id, msg) => interaction.webhook.editMessage(id, msg),
       });
-      if (!opened) return whisper('Kênh này đang có ván bầu cua. Bấm nút trên bảng để cược.');
+      if (!opened) return whisper(t('Kênh này đang có ván bầu cua. Bấm nút trên bảng để cược.'));
     }
     return;
   }
@@ -233,24 +238,24 @@ export async function handleEconomy(interaction, { store, baucua }) {
     const animal = interaction.customId.slice(BUTTON_PREFIX.length);
     const round = store.bcRound(channelId);
     if (!round || round.message_id !== interaction.message.id || round.ends_at <= baucua.now()) {
-      return whisper(betReply(animal, { error: 'closed' }));
+      return whisper(betReply(animal, { error: 'closed' }, t));
     }
-    return interaction.showModal(betModal(animal, interaction.message.id, store.coins(guildId, user.id)));
+    return interaction.showModal(betModal(animal, interaction.message.id, store.coins(guildId, user.id), t));
   }
   if (interaction.isModalSubmit() && interaction.customId.startsWith(MODAL_PREFIX)) {
     const [animal, messageId] = interaction.customId.slice(MODAL_PREFIX.length).split(':');
     const text = interaction.fields.getTextInputValue('amount');
-    return whisper(betReply(animal, baucua.bet({ channelId, messageId, userId: user.id, animal, text })));
+    return whisper(betReply(animal, baucua.bet({ channelId, messageId, userId: user.id, animal, text }), t));
   }
 }
 
 const LIST_LIMIT = 1800; // Discord giới hạn 2000 ký tự mỗi tin
 
-function joinWords(words) {
+function joinWords(words, t) {
   let text = '';
   for (const [i, w] of words.entries()) {
     const next = text ? `${text}, ${w}` : w;
-    if (next.length > LIST_LIMIT) return `${text}… và ${words.length - i} từ nữa`;
+    if (next.length > LIST_LIMIT) return t`${text}… và ${words.length - i} từ nữa`;
     text = next;
   }
   return text;
@@ -317,11 +322,13 @@ export async function handleMessage(message, game, reactions = FALLBACK) {
 export async function handleCommand(interaction, { game, store, dict, vtv, werewolf }) {
   if (!interaction.isChatInputCommand() || interaction.commandName !== 'noitu' || !interaction.inGuild()) return;
   const { channelId, guildId, options } = interaction;
+  const t = speak(store, guildId, interaction.user?.id);
+  const all = speak(store, guildId); // tin mở và dừng ván là cho cả kênh
   const sub = options.getSubcommand();
   const whisper = (content) => interaction.reply({ content, flags: MessageFlags.Ephemeral });
 
   if (ADMIN.has(sub) && !interaction.memberPermissions.has(PermissionFlagsBits.ManageChannels)) {
-    return whisper('Bạn cần quyền **Quản lý kênh** để dùng lệnh này.');
+    return whisper(t('Bạn cần quyền **Quản lý kênh** để dùng lệnh này.'));
   }
   const current = store.game(channelId);
 
@@ -331,49 +338,49 @@ export async function handleCommand(interaction, { game, store, dict, vtv, werew
     const lang = chosenLang();
     const word = key(options.getString('tu').trim().replace(/\s+/g, ' '));
     return store.removeCustom(guildId, lang, word)
-      ? interaction.reply({ content: `🗑️ Đã xoá **${word}** khỏi từ ${LANGS[lang]} server tự thêm.`, allowedMentions: { parse: [] } })
-      : whisper(`Từ này không có trong danh sách ${LANGS[lang]} server tự thêm. Xem danh sách bằng \`/noitu dsthem\`.`);
+      ? interaction.reply({ content: t`🗑️ Đã xoá **${word}** khỏi từ ${t(LANGS[lang])} server tự thêm.`, allowedMentions: { parse: [] } })
+      : whisper(t`Từ này không có trong danh sách ${t(LANGS[lang])} server tự thêm. Xem danh sách bằng \`/noitu dsthem\`.`);
   }
   if (sub === 'dsthem') {
     const lang = chosenLang();
     const words = store.customWords(guildId, lang);
     return whisper(words.length
-      ? `📖 **Từ ${LANGS[lang]} server đã thêm (${words.length})**\n${joinWords(words)}`
-      : `Server chưa thêm từ ${LANGS[lang]} nào.`);
+      ? t`📖 **Từ ${t(LANGS[lang])} server đã thêm (${words.length})**\n${joinWords(words, t)}`
+      : t`Server chưa thêm từ ${t(LANGS[lang])} nào.`);
   }
   if (sub === 'bxh') {
     const lang = chosenLang();
     const rows = store.top(guildId, lang);
-    const list = rows.map((r, i) => `${i + 1}. <@${r.user_id}>: ${r.points} điểm`).join('\n');
+    const list = rows.map((r, i) => t`${i + 1}. <@${r.user_id}>: ${r.points} điểm`).join('\n');
     return interaction.reply({
-      content: `🏅 **Bảng xếp hạng ${LANGS[lang]}**\n${list || 'Chưa có ai ghi điểm.'}`,
+      content: t`🏅 **Bảng xếp hạng ${t(LANGS[lang])}**\n${list || t('Chưa có ai ghi điểm.')}`,
       allowedMentions: { parse: [] },
     });
   }
   if (sub === 'batdau') {
-    if (current) return whisper(`Kênh này đang có ván ${LANGS[current.lang]}. Dùng \`/noitu dung\` trước nếu muốn mở ván khác.`);
+    if (current) return whisper(t`Kênh này đang có ván ${t(LANGS[current.lang])}. Dùng \`/noitu dung\` trước nếu muốn mở ván khác.`);
     // Hai trò này cũng đọc tin nhắn trong kênh, chơi chung thì lời nói thường sẽ bị chấm là từ sai.
     if (vtv?.active(channelId) || werewolf?.active(channelId)) {
-      return whisper('Kênh này đang chơi Vua Tiếng Việt hoặc Ma Sói. Chờ xong rồi mở ván nối từ nhé.');
+      return whisper(t('Kênh này đang chơi Vua Tiếng Việt hoặc Ma Sói. Chờ xong rồi mở ván nối từ nhé.'));
     }
     const lang = options.getString('ngonngu');
     const { word } = game.start(channelId, guildId, lang);
-    return interaction.reply(`🎮 Bắt đầu nối từ **${LANGS[lang]}**!\n${prompt(lang, word)}`);
+    return interaction.reply(all`🎮 Bắt đầu nối từ **${all(LANGS[lang])}**!\n${prompt(lang, word)}`);
   }
 
-  if (!current) return whisper('Kênh này chưa có ván nào. Dùng `/noitu batdau` để mở.');
+  if (!current) return whisper(t('Kênh này chưa có ván nào. Dùng `/noitu batdau` để mở.'));
   if (sub === 'tu') return interaction.reply(prompt(current.lang, current.current));
   if (sub === 'dung') {
     game.stop(channelId);
-    return interaction.reply('🛑 Đã dừng ván nối từ. Điểm vẫn được giữ.');
+    return interaction.reply(all('🛑 Đã dừng ván nối từ. Điểm vẫn được giữ.'));
   }
   if (sub === 'themtu') {
     const word = parse(current.lang, options.getString('tu'));
     if (!word || (current.lang === 'en' && word.length < EN_MIN_LETTERS)) {
-      return whisper(current.lang === 'vi' ? 'Từ phải có đúng 2 tiếng.' : `Từ phải là 1 từ tiếng Anh, ít nhất ${EN_MIN_LETTERS} chữ cái.`);
+      return whisper(current.lang === 'vi' ? t('Từ phải có đúng 2 tiếng.') : t`Từ phải là 1 từ tiếng Anh, ít nhất ${EN_MIN_LETTERS} chữ cái.`);
     }
     dict.add(guildId, current.lang, word);
-    return interaction.reply(`📖 Đã thêm **${key(word)}** vào từ điển ${LANGS[current.lang]} của server.`);
+    return interaction.reply(t`📖 Đã thêm **${key(word)}** vào từ điển ${t(LANGS[current.lang])} của server.`);
   }
 }
 
@@ -381,15 +388,16 @@ export async function handleCommand(interaction, { game, store, dict, vtv, werew
 export async function handleGames(interaction, { store, vtv, wild, werewolf, fishing }) {
   if (!interaction.inGuild() || !(interaction.isButton() || interaction.isStringSelectMenu())) return;
   const { customId, channelId, guildId, user } = interaction;
+  const t = speak(store, guildId, user.id);
   const whisper = (content) => interaction.reply({ content, flags: MessageFlags.Ephemeral });
   if (customId.startsWith(WOLF_PREFIX)) return werewolf.handle(interaction);
   if (customId.startsWith(FISH_PREFIX)) {
-    return fishing.handle({ customId, user, whisper, update: (msg) => interaction.update({ ...msg, allowedMentions: { parse: [] } }) });
+    return fishing.handle({ customId, guildId, user, whisper, update: (msg) => interaction.update({ ...msg, allowedMentions: { parse: [] } }) });
   }
   if (customId === VTV_NEXT) {
-    if (store.game(channelId)) return whisper('Kênh này đang có ván nối từ, sang kênh khác chơi nhé.');
-    if (werewolf.active(channelId)) return whisper('Kênh này đang chơi Ma Sói, chờ xong ván nhé.');
-    if (vtv.active(channelId)) return whisper('Kênh này đang có câu chưa giải.');
+    if (store.game(channelId)) return whisper(t('Kênh này đang có ván nối từ, sang kênh khác chơi nhé.'));
+    if (werewolf.active(channelId)) return whisper(t('Kênh này đang chơi Ma Sói, chờ xong ván nhé.'));
+    if (vtv.active(channelId)) return whisper(t('Kênh này đang có câu chưa giải.'));
     await Promise.all([interaction.update({ components: [] }), vtv.start(channelId, guildId, { owner: user.id })]);
     return;
   }

@@ -47,13 +47,13 @@ export function parseAmount(text) {
 /** Số xu nhận về cho một cược: hoàn gốc + tiền cược × số lần trúng. */
 export const payout = (amount, hits) => (hits ? amount * (hits + 1) : 0);
 
-export function giftReply(r, to) {
+export function giftReply(r, to, t) {
   switch (r.error) {
-    case 'self': return 'Không cho chính mình xu được.';
-    case 'range': return `Mỗi lần cho ít nhất ${formatCoins(GIFT_MIN)} ${COIN}.`;
-    case 'poor': return `Bạn chỉ còn ${formatCoins(r.coins)} ${COIN}.`;
-    case 'sendCap': return `Mỗi ngày cho tối đa ${formatCoins(GIFT_DAILY)} ${COIN}. Hôm nay bạn còn cho được ${formatCoins(r.left)} ${COIN}.`;
-    case 'recvCap': return `Mỗi ngày nhận tối đa ${formatCoins(GIFT_DAILY)} ${COIN}. Hôm nay <@${to}> còn nhận được ${formatCoins(r.left)} ${COIN}.`;
+    case 'self': return t('Không cho chính mình xu được.');
+    case 'range': return t`Mỗi lần cho ít nhất ${t.coins(GIFT_MIN)} ${COIN}.`;
+    case 'poor': return t`Bạn chỉ còn ${t.coins(r.coins)} ${COIN}.`;
+    case 'sendCap': return t`Mỗi ngày cho tối đa ${t.coins(GIFT_DAILY)} ${COIN}. Hôm nay bạn còn cho được ${t.coins(r.left)} ${COIN}.`;
+    case 'recvCap': return t`Mỗi ngày nhận tối đa ${t.coins(GIFT_DAILY)} ${COIN}. Hôm nay <@${to}> còn nhận được ${t.coins(r.left)} ${COIN}.`;
   }
-  return 'Không cho được.';
+  return t('Không cho được.');
 }
