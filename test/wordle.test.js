@@ -1,11 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { handleGames } from '../src/bot.js';
 import { START_COINS } from '../src/economy.js';
+import { TILE_KEYS, loadTiles } from '../src/emoji.js';
 import { EN_T, VI } from '../src/lang.js';
 import { Dictionary, loadWords } from '../src/dictionary.js';
 import { ROOM_DAILY, ROOM_HELP_COINS, ROOM_TRIES, ROOM_WAIT_MS, ROOM_WIN_COINS, WORDLE_COINS, Wordle, loadAnswers, paint, plain } from '../src/wordle.js';
-import { ids, say, setup as bot } from './hb-helpers.js';
+import { ids, say, setup as bot, words as read } from './hb-helpers.js';
 
 const DAY = 24 * 3600_000;
 function setup() {
@@ -20,10 +22,10 @@ async function act(d, kind, customId, word, user = 'a') {
     inGuild: () => true, guildId: 'g', channelId: 'c', user: { id: user }, customId, commandName: kind === 'command' ? 'wordle' : undefined,
     isChatInputCommand: () => kind === 'command', isButton: () => kind === 'button', isStringSelectMenu: () => false, isModalSubmit: () => kind === 'modal',
     fields: { getTextInputValue: (n) => { assert.equal(n, 'word'); return word; } },
-    reply: async (m) => { assert.ok(m.flags || customId === 'wd:new'); out.view = m; }, update: async (m) => { out.view = m; },
+    reply: async (m) => { assert.ok(m.flags & 64 || customId.startsWith('wd:new')); out.view = m; }, update: async (m) => { out.view = m; },
     showModal: async (m) => { out.modal = m.toJSON(); }, followUp: async (m) => { assert.equal(m.flags, undefined); out.shared = m; },
   }, d);
-  out.text = out.view?.content ?? out.view?.embeds[0].data.description;
+  out.text = out.view && (out.view.content ?? read(out.view));
   return out;
 }
 const day = '2026-12-25';
@@ -71,7 +73,7 @@ test('đoán từ: chơi trọn ván, riêng tư, thưởng một lần', async 
   assert.match((await send('SINH hoc')).text, /đã được đoán/);
   const won = await send('hoc sinh');
   assert.match(won.text, /Đúng rồi! Từ hôm nay là \*\*học sinh\*\*/);
-  assert.deepEqual(won.view.components, []);
+  assert.deepEqual(ids(won.view), []);
   assert.match(won.shared.content, /25\/12\*\* · <@a> \*\*2\/6\*\* · \+2\.000/);
   assert.doesNotMatch(won.shared.content, /học|hoc|🇭/i);
   assert.equal(d.store.coins('g', 'a'), START_COINS + WORDLE_COINS[1]);
@@ -100,7 +102,7 @@ test('đoán từ: hết 6 lượt thì lộ đáp án, đổi ngôn ngữ giữ
   for (const w of ['aaaaa', 'bbbbb', 'ccccc', 'ddddd', 'fffff']) r = d.wordle.guess('g', 'a', 'en', w);
   assert.equal(r.coins, 0);
   assert.equal(d.wordle.guess('g', 'a', 'en', 'apple').error, 'over');
-  assert.match(d.wordle.view('g', 'a', VI).embeds[0].data.description, /Hết lượt. Từ hôm nay là \*\*apple/);
+  assert.match(read(d.wordle.view('g', 'a', VI)), /Hết lượt. Từ hôm nay là \*\*apple/);
   const shown = JSON.stringify([d.wordle.view('g', 'a', EN_T), d.wordle.view('g', 'z', EN_T), d.wordle.invite(EN_T), d.wordle.share('a', r, EN_T)]);
   assert.doesNotMatch(shown, /[ăâđêôơưạảấầẩậắằẵặẹẻẽếềểệỉịọỏốồổộớờởợụủứừửữựỳỵ]/i);
   assert.match(shown, /X\/6/);
@@ -121,14 +123,14 @@ test('bảng chung: nhiều người cùng đoán, khởi động lại vẫn ti
   const send = (word, user) => act(d, 'modal', modal.custom_id, word, user);
   const first = await send('sinh học', 'a');
   assert.match(first.text, /<@a>[\s\S]*còn \*\*7\*\*/);
-  assert.equal(first.view.flags, undefined);
+  assert.equal(first.view.flags & 64, 0);
   assert.match((await send('học sinh', 'a')).text, /Nhường người khác/);
   assert.ok((await send('sinh học', 'b')).view.flags);
   d.wordle = new Wordle({ ...d, answers: { vi: ['học sinh'], en: ['apple'] } });
   assert.deepEqual(ids((await say(d, 'c', 'hbwordle')).last), [button]);
   const won = await send('hoc sinh', 'b');
   assert.match(won.text, /<@b> đoán ra rồi! Đáp án là \*\*học sinh\*\*/);
-  assert.deepEqual(ids(won.view), ['wd:new']);
+  assert.deepEqual(ids(won.view), ['wd:new:vi']);
   assert.equal(d.store.coins('g', 'b'), START_COINS + ROOM_WIN_COINS);
   assert.equal(d.store.coins('g', 'a'), START_COINS + ROOM_HELP_COINS);
   assert.match((await send('hoc sinh', 'c')).text, /đã xong/);
@@ -154,5 +156,69 @@ test('bảng chung: chơi một mình được, hết lượt, giới hạn thư
   assert.equal(words.length, ROOM_TRIES);
   assert.ok(r.over && !r.won && !r.paid.length);
   assert.equal(d.wordle.room('c'), null);
-  assert.match(d.wordle.roomView(r.room, EN_T, r).embeds[0].data.description, /Out of guesses. The answer is \*\*apple/);
+  assert.match(read(d.wordle.roomView(r.room, EN_T, r)), /Out of guesses. The answer is \*\*apple/);
+});
+test('bảng chung: chọn tiếng cho từng ván, ván mới giữ tiếng đó', async () => {
+  const d = setup();
+  assert.match((await say(d, 'a', 'hbwordle en')).replies[0], /Từ tiếng Anh có \*\*5/);
+  assert.equal(d.store.lang('g'), 'vi');
+  assert.match((await say(d, 'b', 'hbwordle vi')).replies[0], /đang chơi dở ván \*\*English/);
+  assert.equal(d.wordle.room('c').lang, 'en');
+  assert.match((await say(d, 'b', 'hbwordle')).replies[0], /Từ tiếng Anh/);
+  const done = await act(d, 'modal', `wd:rword:${d.wordle.room('c').id}`, 'apple');
+  assert.deepEqual(ids(done.view), ['wd:new:en']);
+  assert.match((await act(d, 'button', 'wd:new:en')).text, /Từ tiếng Anh/);
+  d.wordle.closeRoom('c');
+  d.store.setLang('g', 'en');
+  assert.match((await say(d, 'a', 'hbwordle vi')).replies[0], /Vietnamese/);
+  assert.equal(d.wordle.room('c').lang, 'vi');
+  d.wordle.closeRoom('c');
+  assert.match((await act(d, 'button', 'wd:new')).text, /5/);
+});
+test('bảng đoán: chữ nằm trong ô màu, bàn phím giữ màu tốt nhất, thiếu ô thì dùng emoji thường', async () => {
+  const made = [];
+  const manager = (fail) => ({ fetch: async () => [], create: async ({ name, attachment }) => {
+    if (name === fail) throw new Error('x');
+    assert.ok(readFileSync(attachment).length < 256 * 1024);
+    made.push(name);
+    return { toString: () => `<:${name}:1234567890123456789>` };
+  } });
+  assert.equal(await loadTiles(manager('wd_ga')), null);
+  made.length = 0;
+  const pics = await loadTiles(manager());
+  assert.equal(made.length, TILE_KEYS.length);
+  const d = setup();
+  d.wordle.tiles = () => pics;
+  const short = (s) => s.replace(/<:wd_(\w+):\d+>/g, '[$1]');
+  const { id } = d.wordle.openRoom('c', 'g', 'a');
+  const r = d.wordle.guessRoom('c', id, 'a', 'sinh học');
+  const text = short(read(d.wordle.roomView(r.room, VI, r)));
+  assert.match(text, /\n\[ys\]\[yi\]\[yn\]\[yh\]\[yh\]\[yo\]\[yc\]  <@a>\n(?:\[empty\]{7}|(?:\[empty\])+)\n/);
+  assert.equal(text.match(/\[empty\]/g).length, 7 * (ROOM_TRIES - 1));
+  assert.match(text, /\[kq\]\[kw\][\s\S]*\[ys\]\[kd\]/);
+  assert.doesNotMatch(text, /🇸|Chữ không có/);
+  d.clock.t += ROOM_WAIT_MS;
+  const won = d.wordle.guessRoom('c', id, 'a', 'học sinh');
+  const last = short(read(d.wordle.roomView(won.room, VI, won)));
+  assert.match(last, /\[gh\]\[go\]\[gc\]\[gs\]\[gi\]\[gn\]\[gh\]/);
+  assert.doesNotMatch(last, /empty|\[k/);
+  // Bảng dài nhất: 8 chữ, 8 lượt, tên người chơi 19 số, vẫn dưới giới hạn 4000 ký tự của Discord.
+  const guesses = Array.from({ length: ROOM_TRIES - 1 }, () => ({ user: '1234567890123456789', word: 'abcdefgh' }));
+  const full = { lang: 'vi', answer: 'ijklmnop', guesses, id: 'x' };
+  assert.ok(read(d.wordle.roomView(full, VI)).length <= 4000);
+  const mine = d.wordle.guess('g', 'b', 'vi', 'sinh học');
+  assert.match(short(read(d.wordle.view('g', 'b', VI, '', mine.game))), /\[ys\][\s\S]*\[empty\][\s\S]*\[kq\]/);
+});
+test('bảng đoán: tin kiểu cũ thì đăng bảng mới thay vì sửa', async () => {
+  const d = setup();
+  const { id } = d.wordle.openRoom('c', 'g', 'a');
+  const sent = [];
+  const submit = (customId, isV2) => d.wordle.handle({
+    guildId: 'g', channelId: 'c', user: { id: 'a' }, customId, isChatInputCommand: () => false, message: { flags: { has: () => isV2 } },
+    fields: { getTextInputValue: () => 'sinh học' }, reply: async (m) => sent.push(['reply', m.flags & 64]), update: async () => sent.push(['update']),
+  });
+  await submit(`wd:rword:${id}`, false);
+  await submit(`wd:word:${day}`, false);
+  await submit(`wd:guess:2026-12-24`, true);
+  assert.deepEqual(sent, [['reply', 0], ['reply', 64], ['update']]);
 });

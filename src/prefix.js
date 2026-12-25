@@ -194,8 +194,12 @@ const handlers = {
   wordle({ store, wordle, channelId, guildId, userId, args, message, reply, t }) {
     if (['daily', 'ngay'].includes(args[0])) return reply(wordle.invite(t));
     const all = speak(store, guildId); // cả kênh cùng đọc bảng này nên theo ngôn ngữ của server
-    if (!['dung', 'stop'].includes(args[0])) return reply(wordle.roomView(wordle.openRoom(channelId, guildId, userId), all));
     const room = wordle.room(channelId);
+    if (!['dung', 'stop'].includes(args[0])) {
+      const lang = args.find((a) => Object.hasOwn(BOT_LANGS, a));
+      if (room && lang && room.lang !== lang) return reply(t`Kênh này đang chơi dở ván **${BOT_LANGS[room.lang]}**. Đoán xong hoặc gõ \`hbwordle stop\` rồi mở ván mới.`);
+      return reply(wordle.roomView(room ?? wordle.openRoom(channelId, guildId, userId, lang), all));
+    }
     if (!room) return reply(t('Kênh này không có ván đoán từ nào.'));
     if (room.owner !== userId && !canManage(message)) return reply(t('Chỉ người mở hoặc người có quyền **Quản lý kênh** được dừng.'));
     wordle.closeRoom(channelId);

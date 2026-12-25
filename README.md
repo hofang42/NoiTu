@@ -58,7 +58,7 @@ Gõ `hbhelp`, `/help` hoặc nhắc tên bot để xem lệnh ngay trong Discord
 | `hbzoo on`, `hbzoo off` | Bật hoặc tắt thú tự xuất hiện trong kênh. Cần quyền Quản lý kênh |
 | `hblang en`, `hblang me en` | Đổi ngôn ngữ của server (cần quyền Quản lý server) hoặc chỉ cho mình bạn. Có `vi` và `en`, `hblang me auto` để theo server |
 | `hbbc`, `hbtx` | Mở bầu cua, mở tài xỉu |
-| `hbwordle` | Cả kênh cùng đoán một từ trên một bảng chung, 8 lượt. `hbwordle stop` để dừng |
+| `hbwordle` | Cả kênh cùng đoán một từ trên một bảng chung, 8 lượt. `hbwordle en` hoặc `hbwordle vi` để chọn tiếng, không ghi thì theo ngôn ngữ của server. `hbwordle stop` để dừng |
 | `/wordle` hoặc `hbwordle daily` | Đoán từ của ngày kiểu Wordle, 6 lượt, chỉ người chơi thấy bảng. Xong thì bot khoe ô màu ra kênh, không lộ đáp án |
 | `hbtrivia`, `hbtrivia emoji 10`, `hbtrivia stop` | Đố vui trắc nghiệm, mặc định 5 câu, tối đa 15. Loại: `general`, `emoji`, `proverb` |
 | `hbwerewolf`, `hbwerewolf stop` | Mở phòng Ma Sói cho 5–15 người hoặc dừng ván nếu là chủ phòng hay quản lý kênh |

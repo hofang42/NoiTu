@@ -18,14 +18,14 @@ export const DICE_FALLBACK = { 1: '1️⃣', 2: '2️⃣', 3: '3️⃣', 4: '4�
  * Tìm emoji động `<prefix><kind>` của ứng dụng, thiếu cái nào thì tải lên từ `assets/`.
  * `manager` là `client.application.emojis`. Cái nào lỗi thì giữ emoji thường.
  */
-async function loadEmojis(manager, prefix, fallback) {
+async function loadEmojis(manager, prefix, fallback, type = 'gif') {
   const existing = await manager.fetch();
   const result = { ...fallback };
   for (const kind of Object.keys(fallback)) {
     const name = `${prefix}${kind}`;
     try {
       const emoji = existing.find((e) => e.name === name)
-        ?? await manager.create({ name, attachment: fileURLToPath(new URL(`../assets/${name}.gif`, import.meta.url)) });
+        ?? await manager.create({ name, attachment: fileURLToPath(new URL(`../assets/${name}.${type}`, import.meta.url)) });
       result[kind] = emoji.toString(); // dạng <a:tên:id>, chỉ có id thì discord.js gửi sai tên
     } catch (e) {
       console.error(`Không tải được emoji ${name}:`, e.message);
@@ -37,3 +37,11 @@ async function loadEmojis(manager, prefix, fallback) {
 export const loadReactions = (manager) => loadEmojis(manager, 'noitu_', FALLBACK);
 export const loadAnimals = (manager) => loadEmojis(manager, 'baucua_', ANIMAL_FALLBACK);
 export const loadDice = (manager) => loadEmojis(manager, 'taixiu_', DICE_FALLBACK);
+
+/** Ô chữ Wordle: `g` đúng chỗ, `y` sai chỗ, `x` không có, `k` phím chưa thử, ghép với chữ cái (`ga`), và ô trống `empty`. */
+export const TILE_KEYS = ['empty', ...['g', 'y', 'x', 'k'].flatMap((state) => [...'abcdefghijklmnopqrstuvwxyz'].map((c) => state + c))];
+/** null nếu thiếu dù chỉ một ô, vì bảng nửa hình nửa emoji thường thì lệch cột. */
+export async function loadTiles(manager) {
+  const tiles = await loadEmojis(manager, 'wd_', Object.fromEntries(TILE_KEYS.map((k) => [k, null])), 'png');
+  return Object.values(tiles).every(Boolean) ? tiles : null;
+}

@@ -67,7 +67,10 @@ export async function press(d, user, customId, values) {
   }, d);
   return out;
 }
-export const ids = (msg) => msg.components.flatMap((r) => r.toJSON().components.map((c) => c.custom_id));
+export const ids = (msg) => {
+  const read = (c) => (c.components ? c.components.flatMap(read) : c.custom_id ? [c.custom_id] : []);
+  return msg.components.flatMap((r) => read(r.toJSON()));
+};
 
 // --- Ma Sói
 /** Mở ván `n` người. random = 0 xáo bài cố định nên vai đọc từ câu trả lời riêng của từng người. */

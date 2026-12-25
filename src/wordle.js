@@ -1,6 +1,8 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, MessageFlags, ModalBuilder, TextInputBuilder, TextInputStyle } from 'discord.js';
+import {
+  ActionRowBuilder, ButtonBuilder, ButtonStyle, ContainerBuilder, MessageFlags, ModalBuilder, SeparatorBuilder, TextDisplayBuilder, TextInputBuilder, TextInputStyle,
+} from 'discord.js';
 import { COIN, vnDay } from './economy.js';
 import { speak } from './lang.js';
 
@@ -47,7 +49,21 @@ export function paint(guess, answer) {
 }
 const tiles = (word) => [...word].map((c) => String.fromCodePoint(0x1F1E6 + c.charCodeAt(0) - 97)).join(' ');
 
-const row = (button) => [new ActionRowBuilder().addComponents(button)];
+const ACCENT = { play: 0xf2c230, won: 0x3d9142, lost: 0xc0392b };
+/** Khung Components V2: mỗi khối chữ một phần, cách nhau bằng vạch, nút nằm luôn trong khung. */
+function card(color, blocks, button) {
+  const box = new ContainerBuilder().setAccentColor(color);
+  blocks.filter(Boolean).forEach((text, i) => {
+    if (i) box.addSeparatorComponents(new SeparatorBuilder());
+    box.addTextDisplayComponents(new TextDisplayBuilder().setContent(text));
+  });
+  if (button) box.addActionRowComponents(new ActionRowBuilder().addComponents(button));
+  return { components: [box], flags: MessageFlags.IsComponentsV2, allowedMentions: { parse: [] } };
+}
+/** Tin kiểu cũ còn embed thì không đổi sang khung mới được, nên đăng bảng mới. */
+const renew = (interaction, view, flags = 0) => (interaction.message && !interaction.message.flags.has(MessageFlags.IsComponentsV2)
+  ? interaction.reply({ ...view, flags: view.flags | flags }) : interaction.update(view));
+const KEYBOARD = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'];
 const missingOf = (words, answer) => [...new Set(words.join(''))].filter((c) => !answer.includes(c)).sort().join(' ').toUpperCase();
 
 /**
@@ -58,8 +74,8 @@ const missingOf = (words, answer) => [...new Set(words.join(''))].filter((c) => 
 export class Wordle {
   #guessable;
 
-  constructor({ store, progress, dict, now = Date.now, random = Math.random, answers = loadAnswers() }) {
-    Object.assign(this, { store, progress, dict, now, random, answers });
+  constructor({ store, progress, dict, now = Date.now, random = Math.random, tiles = () => null, answers = loadAnswers() }) {
+    Object.assign(this, { store, progress, dict, now, random, tiles, answers });
     store.db.exec(`CREATE TABLE IF NOT EXISTS wordle (
       guild_id TEXT NOT NULL, user_id TEXT NOT NULL, day TEXT NOT NULL, lang TEXT NOT NULL, answer TEXT NOT NULL,
       guesses TEXT NOT NULL, PRIMARY KEY (guild_id, user_id)) WITHOUT ROWID;
@@ -128,42 +144,55 @@ export class Wordle {
     return { coins, streak };
   }
 
+  #playButton(t) { return new ButtonBuilder().setCustomId(`${WORDLE_PREFIX}play`).setLabel(t('Chơi')).setStyle(ButtonStyle.Success); }
+
   /** Tin mời chơi trong kênh, không lộ gì về đáp án. */
   invite(t) {
-    return {
-      embeds: [new EmbedBuilder().setColor(0x538d4e).setTitle(t('🟩 Từ của ngày'))
-        .setDescription(t`Mỗi ngày một từ, đoán tối đa ${TRIES} lần. Chỉ bạn thấy bảng đoán của mình, đoán đúng được tới **${t.coins(WORDLE_COINS[0])}** ${COIN}.`)],
-      components: [new ActionRowBuilder().addComponents(
-        new ButtonBuilder().setCustomId(`${WORDLE_PREFIX}play`).setLabel(t('Chơi')).setStyle(ButtonStyle.Success))],
-      allowedMentions: { parse: [] },
-    };
+    return card(ACCENT.won, [`## ${t('🟩 Từ của ngày')}\n${t`Mỗi ngày một từ, đoán tối đa ${TRIES} lần. Chỉ bạn thấy bảng đoán của mình, đoán đúng được tới **${t.coins(WORDLE_COINS[0])}** ${COIN}.`}`], this.#playButton(t));
   }
 
-  #rules(lang, length, t) {
-    return [
-      lang === 'vi' ? t`Từ tiếng Việt có 2 tiếng, viết liền không dấu là **${length} chữ cái**.` : t`Từ tiếng Anh có **${length} chữ cái**.`,
-      `${HIT} ${t('đúng chỗ')} · ${NEAR} ${t('có nhưng sai chỗ')} · ${MISS} ${t('không có')}`,
-    ];
+  /**
+   * Các hàng đã đoán, hàng trống cho lượt còn lại và bàn phím tô màu.
+   * Có emoji riêng thì chữ nằm ngay trong ô màu, chưa tải được thì chữ một hàng, màu một hàng.
+   */
+  #grid(guesses, answer, tries, over, t) {
+    const pics = this.tiles();
+    const by = (g) => (g.user ? `  <@${g.user}>` : '');
+    if (!pics) {
+      const rows = guesses.flatMap((g) => [tiles(g.word) + by(g), paint(g.word, answer).join(' ')]);
+      if (over) return rows;
+      const missing = missingOf(guesses.map((g) => g.word), answer);
+      return [...rows, Array(answer.length).fill('⬜').join(' '), ...(missing ? ['', t`Chữ không có: ${missing}`] : [])];
+    }
+    const state = { [HIT]: 'g', [NEAR]: 'y', [MISS]: 'x' };
+    const keys = {};
+    const rows = guesses.map((g) => {
+      const colors = paint(g.word, answer).map((c) => state[c]);
+      // Phím giữ màu tốt nhất từng có: xanh hơn vàng, vàng hơn xám.
+      colors.forEach((s, i) => { const c = g.word[i]; if (!keys[c] || 'xyg'.indexOf(s) > 'xyg'.indexOf(keys[c])) keys[c] = s; });
+      return colors.map((s, i) => pics[s + g.word[i]]).join('') + by(g);
+    });
+    if (over) return rows;
+    for (let i = guesses.length; i < tries; i++) rows.push(pics.empty.repeat(answer.length));
+    return [...rows, '', ...KEYBOARD.map((line, i) => '\u2002'.repeat(i * 2) + [...line].map((c) => pics[(keys[c] ?? 'k') + c]).join(''))];
   }
+
+  #head(title, lang, length, t) {
+    return `## ${title}\n${lang === 'vi' ? t`Từ tiếng Việt có 2 tiếng, viết liền không dấu là **${length} chữ cái**.` : t`Từ tiếng Anh có **${length} chữ cái**.`}`;
+  }
+  #legend(t) { return `-# ${HIT} ${t('đúng chỗ')} · ${NEAR} ${t('có nhưng sai chỗ')} · ${MISS} ${t('không có')}`; }
 
   /** Bảng đoán riêng của một người. */
   view(guildId, userId, t, note = '', game = this.today(guildId, userId, t.lang)) {
     const answer = plain(game.answer);
-    const rows = game.guesses.map((w) => `${tiles(w)}\n${paint(w, answer).join(' ')}`);
-    const missing = missingOf(game.guesses, answer);
-    const left = TRIES - game.guesses.length;
-    const lines = [...this.#rules(game.lang, answer.length, t), '', ...rows];
-    if (!game.over) lines.push(Array(answer.length).fill('⬜').join(' '), '', t`Còn **${left}** lượt.`);
-    if (missing.length && !game.over) lines.push(t`Chữ không có: ${missing}`);
-    if (game.over) {
-      lines.push('', game.won ? t`🎉 Đúng rồi! Từ hôm nay là **${game.answer}**.` : t`Hết lượt. Từ hôm nay là **${game.answer}**.`, t('Từ mới có lúc 0 giờ (giờ Việt Nam).'));
-    }
-    if (note) lines.push('', note);
-    return {
-      embeds: [new EmbedBuilder().setColor(game.won ? 0x538d4e : 0xb59f3b).setTitle(t('🟩 Từ của ngày')).setDescription(lines.join('\n'))],
-      components: game.over ? [] : [new ActionRowBuilder().addComponents(
-        new ButtonBuilder().setCustomId(`${WORDLE_PREFIX}guess:${game.day}`).setLabel(t('Đoán')).setStyle(ButtonStyle.Success))],
-    };
+    const status = game.over
+      ? `### ${game.won ? t`🎉 Đúng rồi! Từ hôm nay là **${game.answer}**.` : t`Hết lượt. Từ hôm nay là **${game.answer}**.`}\n${t('Từ mới có lúc 0 giờ (giờ Việt Nam).')}`
+      : `${t`Còn **${TRIES - game.guesses.length}** lượt.`}\n${this.#legend(t)}`;
+    return card(!game.over ? ACCENT.play : game.won ? ACCENT.won : ACCENT.lost, [
+      this.#head(t('🟩 Từ của ngày'), game.lang, answer.length, t),
+      this.#grid(game.guesses.map((word) => ({ word })), answer, TRIES, game.over, t).join('\n'),
+      [game.over ? '' : note, status, game.over ? note : ''].filter(Boolean).join('\n'),
+    ], game.over ? null : new ButtonBuilder().setCustomId(`${WORDLE_PREFIX}guess:${game.day}`).setLabel(t('Đoán')).setStyle(ButtonStyle.Success));
   }
 
   /** Kết quả đăng ra kênh: chỉ có ô màu, người chưa chơi đọc vẫn không biết đáp án. */
@@ -176,7 +205,7 @@ export class Wordle {
         t`🟩 **Từ của ngày ${`${day}/${month}`}** · <@${userId}> **${score}**${streak > 1 ? t` · chuỗi ${streak} ngày` : ''}${coins ? ` · +${t.coins(coins)} ${COIN}` : ''}`,
         ...game.guesses.map((w) => paint(w, answer).join('')),
       ].join('\n'),
-      components: this.invite(t).components,
+      components: [new ActionRowBuilder().addComponents(this.#playButton(t))],
       allowedMentions: { parse: [] },
     };
   }
@@ -187,11 +216,10 @@ export class Wordle {
     return found ? { ...found, guesses: JSON.parse(found.guesses) } : null;
   }
 
-  /** Ván đang chơi của kênh, chưa có thì mở ván mới. */
-  openRoom(channelId, guildId, owner) {
+  /** Ván đang chơi của kênh, chưa có thì mở ván mới. Không chọn `lang` thì theo ngôn ngữ của server. */
+  openRoom(channelId, guildId, owner, lang = speak(this.store, guildId).lang) {
     const open = this.room(channelId);
     if (open) return open;
-    const lang = speak(this.store, guildId).lang;
     // Bảng chung ai cũng thấy, nên tránh trùng từ của ngày kẻo lộ đáp án.
     const daily = this.answerOf(guildId, lang);
     const others = this.answers[lang].filter((w) => w !== daily);
@@ -236,24 +264,17 @@ export class Wordle {
   /** Bảng chung, cả kênh cùng thấy. */
   roomView(room, t, { won = false, over = false, paid = [] } = {}) {
     const answer = plain(room.answer);
-    const missing = missingOf(room.guesses.map((g) => g.word), answer);
-    const lines = [...this.#rules(room.lang, answer.length, t), ''];
-    for (const g of room.guesses) lines.push(`${tiles(g.word)}  <@${g.user}>`, paint(g.word, answer).join(' '));
-    if (over) {
-      lines.push('', won ? t`🎉 <@${paid[0][0]}> đoán ra rồi! Đáp án là **${room.answer}**.` : t`Hết lượt. Đáp án là **${room.answer}**.`);
-      const gains = paid.filter(([, coins]) => coins).map(([u, coins]) => `<@${u}> +${t.coins(coins)}`);
-      if (gains.length) lines.push(`💰 ${gains.join(', ')} ${COIN}`);
-    } else {
-      lines.push(Array(answer.length).fill('⬜').join(' '), '', t`Ai cũng đoán được. Cả kênh còn **${ROOM_TRIES - room.guesses.length}** lượt.`);
-      if (missing) lines.push(t`Chữ không có: ${missing}`);
-    }
-    return {
-      embeds: [new EmbedBuilder().setColor(won ? 0x538d4e : 0xb59f3b).setTitle(t('🟩 Cả kênh đoán từ')).setDescription(lines.join('\n'))],
-      components: row(over
-        ? new ButtonBuilder().setCustomId(`${WORDLE_PREFIX}new`).setLabel(t('Ván mới')).setStyle(ButtonStyle.Primary)
-        : new ButtonBuilder().setCustomId(`${WORDLE_PREFIX}room:${room.id}`).setLabel(t('Đoán')).setStyle(ButtonStyle.Success)),
-      allowedMentions: { parse: [] },
-    };
+    const gains = paid.filter(([, coins]) => coins).map(([u, coins]) => `<@${u}> +${t.coins(coins)}`);
+    const status = over
+      ? [`### ${won ? t`🎉 <@${paid[0][0]}> đoán ra rồi! Đáp án là **${room.answer}**.` : t`Hết lượt. Đáp án là **${room.answer}**.`}`, gains.length && `💰 ${gains.join(', ')} ${COIN}`].filter(Boolean)
+      : [t`Ai cũng đoán được. Cả kênh còn **${ROOM_TRIES - room.guesses.length}** lượt.`, this.#legend(t)];
+    return card(!over ? ACCENT.play : won ? ACCENT.won : ACCENT.lost, [
+      this.#head(t('🟩 Cả kênh đoán từ'), room.lang, answer.length, t),
+      this.#grid(room.guesses, answer, ROOM_TRIES, over, t).join('\n'),
+      status.join('\n'),
+    ], over
+      ? new ButtonBuilder().setCustomId(`${WORDLE_PREFIX}new:${room.lang}`).setLabel(t('Ván mới')).setStyle(ButtonStyle.Primary)
+      : new ButtonBuilder().setCustomId(`${WORDLE_PREFIX}room:${room.id}`).setLabel(t('Đoán')).setStyle(ButtonStyle.Success));
   }
 
   #refusal({ error, until }, text, length, t) {
@@ -270,7 +291,7 @@ export class Wordle {
   async #handleRoom(interaction, action, id, t) {
     const { guildId, channelId, user } = interaction;
     const all = speak(this.store, guildId); // bảng chung theo ngôn ngữ của server
-    if (action === 'new') return interaction.reply(this.roomView(this.openRoom(channelId, guildId, user.id), all));
+    if (action === 'new') return interaction.reply(this.roomView(this.openRoom(channelId, guildId, user.id, id), all));
     const whisper = (content) => interaction.reply({ content, flags: MessageFlags.Ephemeral });
     if (action === 'room') {
       const room = this.room(channelId);
@@ -280,7 +301,7 @@ export class Wordle {
     const text = interaction.fields.getTextInputValue('word');
     const r = this.guessRoom(channelId, id, user.id, text);
     if (r.error) return whisper(this.#refusal(r, text, r.room ? plain(r.room.answer).length : 0, t));
-    return interaction.update(this.roomView(r.room, all, r));
+    return renew(interaction, this.roomView(r.room, all, r));
   }
 
   #modal(action, length, title, t) {
@@ -295,17 +316,18 @@ export class Wordle {
     const t = speak(this.store, guildId, user.id);
     const [action, day] = interaction.isChatInputCommand() ? ['play'] : interaction.customId.slice(WORDLE_PREFIX.length).split(':');
     if (['new', 'room', 'rword'].includes(action)) return this.#handleRoom(interaction, action, day, t);
-    if (action === 'play') return interaction.reply({ ...this.view(guildId, user.id, t), flags: MessageFlags.Ephemeral });
+    if (action === 'play') return interaction.reply({ ...this.view(guildId, user.id, t), flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral });
+    const mine = (view) => renew(interaction, view, MessageFlags.Ephemeral);
     const game = this.today(guildId, user.id, t.lang);
-    if (day !== game.day) return interaction.update(this.view(guildId, user.id, t, t('Đã sang ngày mới, đây là từ mới.')));
+    if (day !== game.day) return mine(this.view(guildId, user.id, t, t('Đã sang ngày mới, đây là từ mới.')));
     if (action === 'guess') {
-      return game.over ? interaction.update(this.view(guildId, user.id, t)) : interaction.showModal(this.#modal(`word:${day}`, plain(game.answer).length, t('🟩 Từ của ngày'), t));
+      return game.over ? mine(this.view(guildId, user.id, t)) : interaction.showModal(this.#modal(`word:${day}`, plain(game.answer).length, t('🟩 Từ của ngày'), t));
     }
     const text = interaction.fields.getTextInputValue('word');
     const r = this.guess(guildId, user.id, t.lang, text);
     const note = this.#refusal(r, text, plain(r.game.answer).length, t);
     const paid = r.coins ? t`+${t.coins(r.coins)} ${COIN}${r.streak > 1 ? t`, chuỗi ${r.streak} ngày` : ''}.` : '';
-    await interaction.update(this.view(guildId, user.id, t, note ?? paid, r.game));
+    await mine(this.view(guildId, user.id, t, note ?? paid, r.game));
     if (r.error || !r.game.over) return;
     // Tin khoe là cho cả kênh nên theo ngôn ngữ của server. Không gửi được cũng không sao, xu đã cộng rồi.
     await interaction.followUp(this.share(user.id, r, speak(this.store, guildId))).catch((e) => console.error('Không đăng được kết quả đoán từ:', e.message));

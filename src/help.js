@@ -10,7 +10,7 @@ const HOME = 'home';
 const groups = (t) => [
   { id: 'games', icon: '🎮', name: t('Trò chơi chung'), about: t('Nối từ, đố vui, Ma Sói, bầu cua, tài xỉu'), lines: [
     t('`/noitu start` nối từ, chơi cả ngày trong một kênh'),
-    t('`hbwordle` cả kênh cùng đoán một từ'),
+    t('`hbwordle` cả kênh cùng đoán một từ, thêm `en` hoặc `vi` để chọn tiếng'),
     t('`/wordle` từ của ngày, chơi riêng, thưởng tới 3.000 xu'),
     t`\`hbtrivia\` đố vui 5 câu, thêm số để đổi (tối đa ${TRIVIA_ROUNDS_MAX})`,
     t('`hbtrivia emoji` chọn loại, có `general`, `emoji`, `proverb`'),

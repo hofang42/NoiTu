@@ -3,7 +3,7 @@ import {
   PermissionFlagsBits, SlashCommandBuilder, InteractionContextType,
 } from 'discord.js';
 import { EN_MIN_LETTERS, LANGS, parse, key, tail } from './text.js';
-import { FALLBACK, loadAnimals, loadDice, loadReactions } from './emoji.js';
+import { FALLBACK, loadAnimals, loadDice, loadTiles, loadReactions } from './emoji.js';
 import { BAUCUA, BauCua, betModal, betReply } from './baucua.js';
 import { TAIXIU, TaiXiu } from './taixiu.js';
 import { COIN, GIFT_DAILY, giftReply, parseAmount } from './economy.js';
@@ -462,6 +462,7 @@ export function createBot(deps) {
   let reactions = FALLBACK;
   let animals = {};
   let dice = {};
+  let tiles = null;
   const channel = (id) => client.channels.fetch(id);
   const post = async (id, msg) => (await (await channel(id)).send(msg)).id;
   const edit = async (id, messageId, msg) => { await (await channel(id)).messages.edit(messageId, msg); };
@@ -475,7 +476,7 @@ export function createBot(deps) {
     fishing: new Fishing({ progress }),
     vtv: new VuaTiengViet({ store, progress, dict, post }),
     trivia: new Trivia({ store, progress, post, edit }),
-    wordle: new Wordle({ store, progress, dict }),
+    wordle: new Wordle({ store, progress, dict, tiles: () => tiles }),
     wild: new Wild({ store, hunting, post, edit }),
     werewolf: new Werewolf({ store, post, edit }),
   };
@@ -499,6 +500,9 @@ export function createBot(deps) {
     // Không chờ: ván còn dở phải được trả thưởng ngay, chưa có hình thì dùng emoji thường.
     loadDice(c.application.emojis).then((loaded) => { dice = loaded; })
       .catch((e) => console.error('Không lấy được emoji xúc xắc, dùng emoji thường:', e.message));
+    // Lần đầu phải tải lên hơn 100 ô nên mất vài phút, trong lúc đó bảng dùng emoji thường.
+    loadTiles(c.application.emojis).then((loaded) => { tiles = loaded; })
+      .catch((e) => console.error('Không lấy được ô chữ Wordle, dùng emoji thường:', e.message));
     baucua.resume(); // ván cược còn dở lúc bot tắt
     taixiu.resume();
   });
