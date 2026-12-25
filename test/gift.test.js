@@ -75,7 +75,7 @@ test('lệnh /give có ô người nhận và số xu', () => {
 test('/give thành công báo công khai, không ping', async () => {
   const store = new Store(':memory:');
   const r = await run(store, 'give');
-  assert.equal(r.content, '<@a> đã cho <@b> **5.000** 🪙.');
+  for (const part of ['<@a>', '<@b>', '**5.000** 🪙']) assert.ok(r.content.includes(part), r.content);
   assert.equal(r.flags, undefined);
   assert.deepEqual(r.allowedMentions, { parse: [] });
   assert.equal(store.coins('g', 'b'), START_COINS + 5000);
@@ -105,4 +105,18 @@ test('/cash hiện hạn mức còn lại hôm nay', async () => {
   const r = await run(store, 'cash');
   assert.match(r.content, /8\.000/);
   assert.match(r.content, /còn cho được \*\*98\.000\*\*.*nhận được \*\*100\.000\*\*/s);
+});
+test('câu cho xu: đủ người cho, người nhận, số xu, hết bộ mới lặp lại', async () => {
+  const { GIFT_BIG, GIFT_LINES, giftLine } = await import('../src/gift.js');
+  const { EN_T, VI } = await import('../src/lang.js');
+  for (const [size, amount] of [['small', 500], ['normal', 5_000], ['big', GIFT_BIG]]) {
+    for (const t of [VI, EN_T]) {
+      const lines = Array.from({ length: GIFT_LINES[size].length * 3 }, () => giftLine(t, `${size}${t.lang}`, 'a', 'b', amount));
+      assert.equal(new Set(lines).size, GIFT_LINES[size].length);
+      lines.forEach((line, i) => {
+        for (const part of ['<@a>', '<@b>', `**${t.coins(amount)}** 🪙`]) assert.equal(line.split(part).length, 2, line);
+        assert.notEqual(line, lines[i - 1]);
+      });
+    }
+  }
 });

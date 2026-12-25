@@ -9,6 +9,8 @@ export const VTV_HINT_MS = 30_000;
 export const VTV_ROUNDS_MAX = 10;
 /** Nghỉ giữa hai câu của một trận. */
 export const VTV_BREAK_MS = 4_000;
+/** Mỗi server không gặp lại chừng này từ gần nhất. */
+export const VTV_RECENT = 3_000;
 
 const letters = (word) => [...key(word).replace(' ', '')];
 const signature = (word) => letters(word).sort().join('');
@@ -40,6 +42,8 @@ const quiet = { allowedMentions: { parse: [], repliedUser: false } };
  */
 export class VuaTiengViet {
   #matches = new Map();
+  /** Từ đã ra gần đây của từng server. Bot khởi động lại thì tính lại từ đầu. */
+  #recent = new Map();
 
   constructor({ store, progress, dict, post, random = Math.random, now = Date.now, setTimer = setTimeout, clearTimer = clearTimeout }) {
     Object.assign(this, { store, progress, dict, post, random, now, setTimer, clearTimer });
@@ -91,12 +95,18 @@ export class VuaTiengViet {
   /** Trận nhiều câu khó dần: 1/3 đầu từ ngắn, 1/3 cuối từ dài. */
   #word(match) {
     const stage = match.rounds === 1 ? null : Math.floor(3 * match.played / match.rounds);
+    if (!this.#recent.has(match.guildId)) this.#recent.set(match.guildId, new Set());
+    const recent = this.#recent.get(match.guildId);
     let word;
-    for (let i = 0; i < 40; i++) {
+    for (let i = 0; i < 80; i++) {
       word = this.dict.randomCommon(this.random);
       const n = letters(word).length;
+      if (recent.has(word)) continue;
       if (stage === null || (stage === 0 ? n <= 6 : stage === 1 ? n >= 6 && n <= 8 : n >= 8)) break;
     }
+    recent.delete(word);
+    recent.add(word);
+    if (recent.size > VTV_RECENT) recent.delete(recent.values().next().value);
     return word;
   }
 

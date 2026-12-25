@@ -10,6 +10,7 @@ import { COIN, GIFT_DAILY, giftReply, parseAmount } from './economy.js';
 import { EN_T, VI, speak } from './lang.js';
 import { REUSE_AFTER } from './store.js';
 import { TAIL_WINS } from './game.js';
+import { giftLine } from './gift.js';
 import { HELP_PREFIX, handleHelp, helpMessage } from './help.js';
 import { OOPS, RUN_PREFIX, handleAction, handlePrefix } from './prefix.js';
 import { FISH_PREFIX, Fishing } from './fishing.js';
@@ -229,7 +230,7 @@ export async function handleEconomy(interaction, { store, baucua, taixiu }) {
       if (amount === null) return whisper(t('Số xu không hợp lệ. Nhập số như 5000, 5.000 hoặc 5k.'));
       const r = store.gift({ guildId, from: user.id, to: to.id, amount, now: baucua.now() });
       if (r.error) return interaction.reply({ content: giftReply(r, to.id, t), flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
-      return interaction.reply({ content: t`<@${user.id}> đã cho <@${to.id}> **${t.coins(amount)}** ${COIN}.`, allowedMentions: { parse: [] } });
+      return interaction.reply({ content: giftLine(t, guildId, user.id, to.id, amount), allowedMentions: { parse: [] } });
     }
     if (interaction.commandName === 'top') {
       const list = store.richest(guildId).map((r, i) => `${i + 1}. <@${r.user_id}>: ${t.coins(r.coins)} 🪙`).join('\n');

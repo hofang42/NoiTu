@@ -2,6 +2,7 @@ import { ActionRowBuilder, ButtonBuilder, ButtonStyle, MessageFlags, PermissionF
 import { BAUCUA } from './baucua.js';
 import { COIN, GIFT_DAILY, giftReply, parseAmount } from './economy.js';
 import { kilos } from './fishing.js';
+import { giftLine } from './gift.js';
 import { helpMessage } from './help.js';
 import { POINTS } from './hunting.js';
 import { BOT_LANGS, byCode, code, speak } from './lang.js';
@@ -182,7 +183,7 @@ const handlers = {
     const amount = parseAmount(amountText);
     if (amount === null) return reply(t('Số xu không hợp lệ. Nhập số như 5000, 5.000 hoặc 5k.'));
     const r = store.gift({ guildId, from: userId, to: id, amount, now });
-    return reply(r.error ? giftReply(r, id, t) : t`<@${userId}> đã cho <@${id}> **${t.coins(amount)}** ${COIN}.`);
+    return reply(r.error ? giftReply(r, id, t) : giftLine(t, guildId, userId, id, amount));
   },
 
   async bc({ baucua, channelId, guildId, reply, t }) {

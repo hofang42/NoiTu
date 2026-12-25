@@ -3,6 +3,8 @@ import englishWords from 'an-array-of-english-words' with { type: 'json' };
 import { EN_MIN_LETTERS, key, head, tail } from './text.js';
 
 const MIN_NEXT_FOR_START = 5;
+/** Từ ngắn hơn thì xáo chữ quá dễ. */
+const MIN_PUZZLE_LETTERS = 4;
 const EN_SURNAMES = new Set(
   readFileSync(new URL('../data/en-surnames.txt', import.meta.url), 'utf8').trim().split(/\r?\n/),
 );
@@ -24,12 +26,13 @@ export function loadWords() {
   const lines = readFileSync(new URL('../data/vi.txt', import.meta.url), 'utf8').split(/\r?\n/).filter(Boolean);
   const all = lines.map((l) => l.replace('*', ''));
   const index = indexByHead('vi', new Set(all.map(key)));
-  const starts = lines
-    .filter((l) => l.endsWith('*'))
-    .map((l) => l.slice(0, -1))
+  const common = lines.filter((l) => l.endsWith('*')).map((l) => l.slice(0, -1));
+  // Câu đố xáo chữ không cần nối tiếp được, nên dùng được mọi từ thông dụng.
+  const puzzles = common.filter((w) => key(w).replace(' ', '').length >= MIN_PUZZLE_LETTERS);
+  const starts = common
     .filter((w) => (index.get(tail('vi', key(w)))?.length ?? 0) >= MIN_NEXT_FOR_START);
   const en = englishWords.filter((w) => w.length >= EN_MIN_LETTERS && /^[a-z]+$/.test(w) && !isSurnameOnly('en', w));
-  return { vi: { all, starts }, en: { all: en, starts: EN_STARTS } };
+  return { vi: { all, starts, puzzles }, en: { all: en, starts: EN_STARTS } };
 }
 
 export class Dictionary {
@@ -37,9 +40,9 @@ export class Dictionary {
     this.store = store;
     this.online = online;
     this.langs = {};
-    for (const [lang, { all, starts }] of Object.entries(words)) {
+    for (const [lang, { all, starts, puzzles = starts }] of Object.entries(words)) {
       const keys = new Set(all.map(key));
-      this.langs[lang] = { keys, starts, index: indexByHead(lang, keys) };
+      this.langs[lang] = { keys, starts, puzzles, index: indexByHead(lang, keys) };
     }
   }
 
@@ -62,8 +65,8 @@ export class Dictionary {
 
   /** Một từ tiếng Việt thông dụng để làm câu đố. */
   randomCommon(random = Math.random) {
-    const { starts } = this.langs.vi;
-    return starts[Math.floor(random() * starts.length)];
+    const { puzzles } = this.langs.vi;
+    return puzzles[Math.floor(random() * puzzles.length)];
   }
 
   sourceKind(guildId, lang, word) {

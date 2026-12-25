@@ -31,7 +31,7 @@ test('lệnh hb không bị chấm nối từ, tin thường vẫn được ch�
 });
 test('cho xu bằng hbcho', async () => {
   const d = setup();
-  assert.match((await say(d, 'a', 'hbcho <@12> 2k', { mentions: ['12'] })).replies[0], /đã cho <@12> \*\*2\.000/);
+  assert.match((await say(d, 'a', 'hbcho <@12> 2k', { mentions: ['12'] })).replies[0], /^(?=.*<@a>)(?=.*<@12>).*\*\*2\.000\*\*/);
   assert.equal(d.store.coins('g', '12'), START_COINS + 2000);
   assert.match((await say(d, 'a', 'hbcho <@12> 1 000', { mentions: ['12'] })).replies[0], /1\.000/);
   assert.match((await say(d, 'a', 'hbcho 2k')).replies[0], /mẫu/);
@@ -391,4 +391,18 @@ test('có đủ mọi món thì tin nhắn vẫn dưới 2000 ký tự', async (
   for (const x of [...FISH, ...BEASTS]) for (let i = 0; i < 3; i++) d.progress.addItem('g', 'a', x.id);
   for (const f of FISH) { d.progress.addStat('g', 'a', `so:${f.id}`, 1); d.progress.weigh('g', '123456789012345678', f.id, 999_999); }
   for (const c of ['hbtui', 'hbthu', 'hbso', 'hbkyluc', 'hbban', 'hbban thu']) await say(d, 'a', c);
+});
+test('vua tiếng việt: đủ từ thông dụng, chơi 1.000 câu không gặp lại từ cũ', async () => {
+  const { Dictionary, loadWords } = await import('../src/dictionary.js');
+  const { VuaTiengViet } = await import('../src/vtv.js');
+  const words = loadWords();
+  assert.ok(words.vi.puzzles.length > 13_000);
+  assert.ok(words.vi.puzzles.includes('tắc kè') && !words.vi.starts.includes('tắc kè'));
+  const d = setup();
+  d.dict = new Dictionary({ words, store: d.store, online: async () => false });
+  const replies = [];
+  const vtv = new VuaTiengViet({ ...d, random: Math.random, post: async (c, m) => { replies.push(m.content); } });
+  for (let i = 0; i < 1000; i++) { await vtv.start('c', 'g'); await vtv.stop('c'); }
+  const answers = replies.filter(Boolean).map((r) => /Đáp án là \*\*(.+?)\*\*/.exec(r)[1]);
+  assert.equal(new Set(answers).size, 1000);
 });
