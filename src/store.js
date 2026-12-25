@@ -26,6 +26,11 @@ export class Store {
       CREATE TABLE IF NOT EXISTS bc_bets (
         channel_id TEXT NOT NULL, user_id TEXT NOT NULL, animal TEXT NOT NULL, amount INTEGER NOT NULL,
         PRIMARY KEY (channel_id, user_id, animal));
+      CREATE TABLE IF NOT EXISTS tx_rounds (
+        channel_id TEXT PRIMARY KEY, guild_id TEXT NOT NULL, message_id TEXT, ends_at INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS tx_bets (
+        channel_id TEXT NOT NULL, user_id TEXT NOT NULL, animal TEXT NOT NULL, amount INTEGER NOT NULL,
+        PRIMARY KEY (channel_id, user_id, animal));
       CREATE TABLE IF NOT EXISTS gifts (
         guild_id TEXT NOT NULL, from_id TEXT NOT NULL, to_id TEXT NOT NULL, amount INTEGER NOT NULL,
         day TEXT NOT NULL, at INTEGER NOT NULL);
@@ -232,46 +237,46 @@ export class Store {
     else this.#run('DELETE FROM wild_channels WHERE channel_id = ?', channelId);
   }
 
-  // --- Bầu cua
-  bcRound(channelId) { return this.#get('SELECT * FROM bc_rounds WHERE channel_id = ?', channelId); }
-  bcRounds() { return this.#all('SELECT * FROM bc_rounds'); }
+  // --- Ván cược. `kind` chọn bộ bảng: 'bc' là bầu cua, 'tx' là tài xỉu (cột `animal` là cửa đã cược).
+  bcRound(channelId, kind = 'bc') { return this.#get(`SELECT * FROM ${kind}_rounds WHERE channel_id = ?`, channelId); }
+  bcRounds(kind = 'bc') { return this.#all(`SELECT * FROM ${kind}_rounds`); }
   /** false nếu kênh đang có ván. */
-  bcOpen(channelId, guildId, endsAt) {
-    return this.#run('INSERT OR IGNORE INTO bc_rounds VALUES (?, ?, NULL, ?)', channelId, guildId, endsAt).changes > 0;
+  bcOpen(channelId, guildId, endsAt, kind = 'bc') {
+    return this.#run(`INSERT OR IGNORE INTO ${kind}_rounds VALUES (?, ?, NULL, ?)`, channelId, guildId, endsAt).changes > 0;
   }
-  bcSetMessage(channelId, messageId) {
-    this.#run('UPDATE bc_rounds SET message_id = ? WHERE channel_id = ?', messageId, channelId);
+  bcSetMessage(channelId, messageId, kind = 'bc') {
+    this.#run(`UPDATE ${kind}_rounds SET message_id = ? WHERE channel_id = ?`, messageId, channelId);
   }
-  bcBets(channelId) { return this.#all('SELECT user_id, animal, amount FROM bc_bets WHERE channel_id = ? ORDER BY rowid', channelId); }
+  bcBets(channelId, kind = 'bc') { return this.#all(`SELECT user_id, animal, amount FROM ${kind}_bets WHERE channel_id = ? ORDER BY rowid`, channelId); }
   /**
    * Trừ xu và ghi cược trong một giao dịch.
    * Trả về { total, coins } nếu nhận, hoặc { error: 'closed' | 'range' | 'max' | 'poor', coins }.
    */
-  bcBet({ channelId, messageId, userId, animal, amount, now }) {
-    const round = this.bcRound(channelId);
+  bcBet({ channelId, messageId, userId, animal, amount, now, kind = 'bc' }) {
+    const round = this.bcRound(channelId, kind);
     if (!round || round.ends_at <= now || (messageId && round.message_id !== messageId)) return { error: 'closed' };
     const coins = this.coins(round.guild_id, userId);
     if (!Number.isInteger(amount) || amount < BET_MIN || amount > BET_MAX) return { error: 'range', coins };
-    const before = this.#get('SELECT amount FROM bc_bets WHERE channel_id = ? AND user_id = ? AND animal = ?',
+    const before = this.#get(`SELECT amount FROM ${kind}_bets WHERE channel_id = ? AND user_id = ? AND animal = ?`,
       channelId, userId, animal)?.amount ?? 0;
     if (before + amount > BET_MAX) return { error: 'max', coins, total: before };
     if (amount > coins) return { error: 'poor', coins };
     this.#transaction(() => {
       this.#add(round.guild_id, userId, -amount);
-      this.#run(`INSERT INTO bc_bets VALUES (?, ?, ?, ?)
+      this.#run(`INSERT INTO ${kind}_bets VALUES (?, ?, ?, ?)
         ON CONFLICT DO UPDATE SET amount = amount + excluded.amount`, channelId, userId, animal, amount);
     });
     return { total: before + amount, coins: coins - amount };
   }
   /** Trả thưởng và xoá ván trong một giao dịch. `prize(bet)` là số xu trả về cho cược đó. Trả về null nếu ván không còn. */
-  bcSettle(channelId, prize) {
-    const round = this.bcRound(channelId);
+  bcSettle(channelId, prize, kind = 'bc') {
+    const round = this.bcRound(channelId, kind);
     if (!round) return null;
-    const bets = this.bcBets(channelId).map((b) => ({ ...b, prize: prize(b) }));
+    const bets = this.bcBets(channelId, kind).map((b) => ({ ...b, prize: prize(b) }));
     this.#transaction(() => {
       for (const b of bets) if (b.prize) this.#add(round.guild_id, b.user_id, b.prize);
-      this.#run('DELETE FROM bc_bets WHERE channel_id = ?', channelId);
-      this.#run('DELETE FROM bc_rounds WHERE channel_id = ?', channelId);
+      this.#run(`DELETE FROM ${kind}_bets WHERE channel_id = ?`, channelId);
+      this.#run(`DELETE FROM ${kind}_rounds WHERE channel_id = ?`, channelId);
     });
     return { round, bets };
   }

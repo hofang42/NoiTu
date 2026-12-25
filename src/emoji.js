@@ -11,6 +11,9 @@ export const ANIMAL_FALLBACK = {
   ...Object.fromEntries(ANIMALS.map((a) => [a.id, a.fallback])), xoc1: '🎲', xoc2: '🎲', xoc3: '🎲',
 };
 
+/** Sáu mặt xúc xắc của tài xỉu. */
+export const DICE_FALLBACK = { 1: '1️⃣', 2: '2️⃣', 3: '3️⃣', 4: '4️⃣', 5: '5️⃣', 6: '6️⃣' };
+
 /**
  * Tìm emoji động `<prefix><kind>` của ứng dụng, thiếu cái nào thì tải lên từ `assets/`.
  * `manager` là `client.application.emojis`. Cái nào lỗi thì giữ emoji thường.
@@ -33,3 +36,4 @@ async function loadEmojis(manager, prefix, fallback) {
 
 export const loadReactions = (manager) => loadEmojis(manager, 'noitu_', FALLBACK);
 export const loadAnimals = (manager) => loadEmojis(manager, 'baucua_', ANIMAL_FALLBACK);
+export const loadDice = (manager) => loadEmojis(manager, 'taixiu_', DICE_FALLBACK);

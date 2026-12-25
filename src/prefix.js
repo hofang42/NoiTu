@@ -1,10 +1,12 @@
 import { EmbedBuilder, PermissionFlagsBits } from 'discord.js';
+import { BAUCUA } from './baucua.js';
 import { COIN, GIFT_DAILY, giftReply, parseAmount } from './economy.js';
 import { kilos } from './fishing.js';
 import { POINTS } from './hunting.js';
 import { BOT_LANGS, byCode, code, speak } from './lang.js';
 import { BAITS, BEASTS, CHARMS, FISH, GEMS, PLACES, RODS, TIERS } from './loot.js';
 import { ALL_DONE_COINS, QUEST_COINS, claimQuests } from './quests.js';
+import { TAIXIU } from './taixiu.js';
 import { VTV_ROUNDS_MAX } from './vtv.js';
 import { MIN_PLAYERS } from './werewolf.js';
 
@@ -17,6 +19,7 @@ const ALIASES = {
   top: ['top', 'bxh', 'rank'],
   cho: ['cho', 'give'],
   bc: ['bc', 'baucua', 'dice'],
+  tx: ['tx', 'taixiu', 'sicbo', 'bigsmall'],
   vtv: ['vtv', 'vuatiengviet', 'scramble'],
   cau: ['cau', 'cauca', 'fish'],
   can: ['can', 'cancau', 'rod'],
@@ -60,7 +63,7 @@ const help = (t) => [
   t('`hbvi` xem xu · `hbtop` ai nhiều xu nhất · `hbcho @bạn 5k` cho xu'),
   t('\n**Trò chơi chung**'),
   t`\`hbvtv\` Vua Tiếng Việt · \`hbvtv 5\` trận nhiều câu (tối đa ${VTV_ROUNDS_MAX}) · \`hbvtv dung\``,
-  t`\`hbbc\` bầu cua · \`hbmasoi\` Ma Sói, từ ${MIN_PLAYERS} người · \`hbmasoi dung\``,
+  t`\`hbbc\` bầu cua · \`hbtx\` tài xỉu · \`hbmasoi\` Ma Sói, từ ${MIN_PLAYERS} người · \`hbmasoi dung\``,
   t('`/noitu batdau` nối từ'),
   t('`hblang en` đổi ngôn ngữ của server · `hblang me en` chỉ đổi cho mình bạn'),
   t('\n**🎣 Câu cá**'),
@@ -163,7 +166,10 @@ const handlers = {
   },
 
   async bc({ baucua, channelId, guildId, reply, t }) {
-    if (!await baucua.open(channelId, guildId)) return reply(t('Kênh này đang có ván bầu cua. Bấm nút trên bảng để cược.'));
+    if (!await baucua.open(channelId, guildId)) return reply(BAUCUA.busy(t));
+  },
+  async tx({ taixiu, channelId, guildId, reply, t }) {
+    if (!await taixiu.open(channelId, guildId)) return reply(TAIXIU.busy(t));
   },
   async vtv({ store, vtv, werewolf, channelId, guildId, userId, args, message, reply, t }) {
     if (['dung', 'stop'].includes(args[0])) {

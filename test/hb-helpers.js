@@ -28,9 +28,10 @@ export function setup() {
     setTimer: (fn) => { timers.push(fn); return timers.length - 1; }, clearTimer: (i) => { if (i !== undefined) timers[i] = null; },
   };
   const opened = [];
+  const table = () => { const opened = []; return { open: async (c) => !opened.includes(c) && !!opened.push(c) }; };
   io.hunting = new Hunting(io);
   return { ...io, dice, fishing: new Fishing(io), clock, posts, edits, timers, opened, game: new Game({ store, dict }), vtv: new VuaTiengViet(io), wild: new Wild(io),
-    werewolf: new Werewolf(io), baucua: { open: async (c) => !opened.includes(c) && !!opened.push(c) } };
+    werewolf: new Werewolf(io), baucua: { open: async (c) => !opened.includes(c) && !!opened.push(c) }, taixiu: table() };
 }
 export async function say(d, user, content, { admin = false, mentions = [] } = {}) {
   const out = { reactions: [], replies: [] };

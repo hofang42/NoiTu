@@ -57,10 +57,10 @@ Gõ `hbhelp` để xem lệnh ngay trong Discord. Có thể viết liền như `
 | `hbban thu`, `hbhien`, `hbbay`, `hbbay nang` | Bán thú trùng, đổi thú trùng lấy tinh hoa, đặt và thu bẫy, nâng bẫy |
 | `hbthu bat`, `hbthu tat` | Bật hoặc tắt thú tự xuất hiện trong kênh. Cần quyền Quản lý kênh |
 | `hblang en`, `hblang me en` | Đổi ngôn ngữ của server (cần quyền Quản lý server) hoặc chỉ cho mình bạn. Có `vi` và `en`, `hblang me auto` để theo server |
-| `hbbc` | Mở bầu cua |
+| `hbbc`, `hbtx` | Mở bầu cua, mở tài xỉu |
 | `hbmasoi`, `hbmasoi dung` | Mở phòng Ma Sói cho 5–15 người hoặc dừng ván nếu là chủ phòng hay quản lý kênh |
 
-Lệnh nào cũng có tên tiếng Anh, ví dụ `hbfish`, `hbhunt`, `hbzoo`, `hbteam chicken duck rabbit`; gõ `hbhelp` khi đang dùng tiếng Anh để xem đủ. Tin chung cho cả kênh (Ma Sói, Vua Tiếng Việt, bầu cua, thú hoang) theo ngôn ngữ của server. Luật và lời nhắc của nối từ theo ngôn ngữ của ván. Bản dịch nằm ở `src/en.js`, thiếu câu nào thì `npm test` báo câu đó.
+Lệnh nào cũng có tên tiếng Anh, ví dụ `hbfish`, `hbhunt`, `hbzoo`, `hbteam chicken duck rabbit`; gõ `hbhelp` khi đang dùng tiếng Anh để xem đủ. Tin chung cho cả kênh (Ma Sói, Vua Tiếng Việt, bầu cua, tài xỉu, thú hoang) theo ngôn ngữ của server. Luật và lời nhắc của nối từ theo ngôn ngữ của ván. Bản dịch nằm ở `src/en.js`, thiếu câu nào thì `npm test` báo câu đó.
 
 Mọi con số (tỉ lệ, giá, thời gian chờ, cấp) của câu cá và săn thú nằm trong `src/loot.js`.
 
@@ -68,22 +68,25 @@ Ma Sói có 1 sói ở bàn 5 người, 2 sói từ 6 đến 11 người, 3 sói
 
 Ma Sói hiện vai và hành động ban đêm riêng cho từng người qua nút bấm. Vua Tiếng Việt và Ma Sói dùng kênh riêng nếu kênh hiện tại đang có ván nối từ. Hai trò này lưu ván đang chơi trong bộ nhớ, nên ván kết thúc khi bot khởi động lại.
 
-## Bầu cua tôm cá và xu
+## Bầu cua, tài xỉu và xu
 
 Mỗi người có một ví xu riêng ở mỗi server, lần đầu được phát **10.000 xu**. Nối từ đúng được **+100 xu**, thắng ván nối từ được thêm **+2.000 xu**. Xu chỉ để chơi trong bot, không mua bán hay đổi ra tiền thật.
 
 | Lệnh | Tác dụng |
 |---|---|
 | `/baucua` | Mở ván bầu cua 30 giây trong kênh. Bấm nút con vật, nhập số xu (100 đến 250.000, gõ được `1000`, `1.000` hoặc `1k`) |
+| `/taixiu` | Mở ván tài xỉu 45 giây trong kênh, đặt cược giống bầu cua |
 | `/vi` | Xem số xu của mình và hạn mức cho/nhận còn lại hôm nay |
 | `/bxhxu` | Top 10 nhiều xu nhất server |
 | `/choxu` | Cho người khác xu, ví dụ `/choxu nguoi:@ban so:5k` |
 
 Hết giờ bot xóc dĩa vài giây rồi lật lần lượt từng con, con cuối kèm tổng kết thắng thua. Mỗi con trúng trả 1 lần tiền cược kèm hoàn lại tiền gốc (cược 1.000 vào cua, ra 2 cua thì nhận 3.000); không trúng thì mất tiền cược. Bot tắt giữa ván thì chạy lại sẽ lắc và trả thưởng tiếp, không mất xu.
 
+Tài xỉu tính tổng 3 viên xúc xắc. Tài (11–18), Xỉu (3–10), Chẵn, Lẻ ăn 1 lần tiền cược. Cược đúng tổng thì tổng càng hiếm ăn càng nhiều, từ 6 lần (10 và 11) đến 180 lần (3 và 18); bảng tỉ lệ nằm ở `TOTAL_ODDS` trong `src/economy.js` và luôn thấp hơn mức hoà vốn. Một kênh có thể mở bầu cua và tài xỉu cùng lúc.
+
 Mỗi ngày mỗi người **cho tối đa 100.000 xu** và **nhận tối đa 100.000 xu** (tính lại lúc 0 giờ giờ Việt Nam), để không gom xu từ acc phụ về một acc. Mỗi lần cho ít nhất 100 xu, không mất phí.
 
-Hình con vật vẽ bằng `python scripts/build-animals.py` (cần Pillow), bot tự tải lên làm emoji của ứng dụng.
+Hình con vật vẽ bằng `python scripts/build-animals.py`, hình xúc xắc bằng `python scripts/build-dice.py` (cần Pillow), bot tự tải lên làm emoji của ứng dụng.
 
 ## Chạy 24/7
 

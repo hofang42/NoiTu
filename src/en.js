@@ -44,6 +44,25 @@ export const EN = {
   'Khi chết được bắn một người chết theo.': 'When you die, you may shoot one player.',
   'Không có năng lực ban đêm. Ban ngày thảo luận và bỏ phiếu tìm sói.': 'You have no night power. Discuss and vote during the day to find the wolves.',
 
+  // --- Tài xỉu
+  'Tài Xỉu 🔥🔥🔥': 'Tai Xiu (Big or Small) 🔥🔥🔥',
+  'Ván đã kết thúc. Gõ `/taixiu` để mở ván mới.': 'This round is over. Type `/taixiu` to start a new one.',
+  'Ván này đã kết thúc. Gõ `/taixiu` để mở ván mới.': 'This round is over. Type `/taixiu` to start a new one.',
+  'Kênh này đang có ván tài xỉu. Bấm nút trên bảng để cược.': 'A Tai Xiu round is already running here. Use the buttons on the board to bet.',
+  'Mở ván tài xỉu trong kênh này': 'Start a Tai Xiu (Big or Small) round in this channel',
+  'Đoán tổng 3 viên xúc xắc: bấm nút rồi nhập số xu muốn cược ({0} đến {1} {2}). Cược được nhiều cửa.': 'Guess the total of 3 dice: press a button, then enter your bet ({0} to {1} {2}). You can bet on several spots.',
+  '**Tài** (11–18), **Xỉu** (3–10), **Chẵn**, **Lẻ**: ăn 1 lần tiền cược.': '**Big** (11–18), **Small** (3–10), **Even**, **Odd**: pays 1× your bet.',
+  'Đúng tổng thì ăn nhiều hơn:': 'An exact total pays more:',
+  '{0} hoặc {1}: **×{2}**': '{0} or {1}: **×{2}**',
+  'Thắng thì được hoàn lại cả tiền gốc.': 'Winners also get their bet back.',
+  'Tài xỉu: đang lắc...': 'Tai Xiu: rolling...',
+  'Tài xỉu: mở viên thứ {0}...': 'Tai Xiu: revealing die {0}...',
+  'Tài': 'Big',
+  'Xỉu': 'Small',
+  'Chẵn': 'Even',
+  'Lẻ': 'Odd',
+  'Số {0}': 'Number {0}',
+  '… và {0} cược nữa': '… and {0} more bets',
   // --- Bầu cua
   'Bầu Cua Tôm Cá 🔥🔥🔥': 'Bau Cua (Gourd, Crab, Shrimp, Fish) 🔥🔥🔥',
   'Ván đã kết thúc. Gõ `/baucua` để mở ván mới.': 'This round is over. Type `/baucua` to start a new one.',
@@ -63,7 +82,7 @@ export const EN = {
   'Ván này đã kết thúc. Gõ `/baucua` để mở ván mới.': 'This round is over. Type `/baucua` to start a new one.',
   'Số xu không hợp lệ. Nhập số như 1000, 1.000 hoặc 1k.': 'Invalid amount. Enter a number like 1000, 1,000 or 1k.',
   'Mỗi lần cược từ {0} đến {1} {2}.': 'Each bet must be between {0} and {1} {2}.',
-  'Mỗi con cược tối đa {0} {1}. Bạn đã cược {2} vào {3}.': 'The limit per symbol is {0} {1}. You already bet {2} on {3}.',
+  'Mỗi cửa cược tối đa {0} {1}. Bạn đã cược {2} vào {3}.': 'The limit per spot is {0} {1}. You already bet {2} on {3}.',
   'Bạn chỉ còn {0} {1}. Chơi nối từ để kiếm thêm nhé.': 'You only have {0} {1}. Play Word Chain to earn more.',
   'Không cược được.': 'Could not place the bet.',
 
@@ -87,7 +106,7 @@ export const EN = {
   'Số xu, ví dụ 5000, 5.000 hoặc 5k': 'Amount, for example 5000, 5,000 or 5k',
 
   // --- Xu
-  'Bạn đang có **{0}** {1}. Nối từ đúng để kiếm thêm, gõ `/baucua` để cược.': 'You have **{0}** {1}. Play Word Chain to earn more, or type `/baucua` to bet.',
+  'Bạn đang có **{0}** {1}. Nối từ đúng để kiếm thêm, gõ `/baucua` hoặc `/taixiu` để cược.': 'You have **{0}** {1}. Play Word Chain to earn more, or type `/baucua` or `/taixiu` to bet.',
   'Hôm nay còn cho được **{0}** và nhận được **{1}** {2}.': 'Today you can still give **{0}** and receive **{1}** {2}.',
   'Bạn đang có **{0}** {1}.\nHôm nay còn cho được **{2}** và nhận được **{3}** {4}.': 'You have **{0}** {1}.\nToday you can still give **{2}** and receive **{3}** {4}.',
   'Không cho bot xu được.': 'You cannot give coins to a bot.',
@@ -264,7 +283,7 @@ export const EN = {
   '`hbvi` xem xu · `hbtop` ai nhiều xu nhất · `hbcho @bạn 5k` cho xu': '`hbcash` your coins · `hbtop` richest players · `hbgive @friend 5k` give coins',
   '\n**Trò chơi chung**': '\n**Group games**',
   '`hbvtv` Vua Tiếng Việt · `hbvtv 5` trận nhiều câu (tối đa {0}) · `hbvtv dung`': '`hbscramble` Vietnamese Scramble · `hbscramble 5` several puzzles (up to {0}) · `hbscramble stop`',
-  '`hbbc` bầu cua · `hbmasoi` Ma Sói, từ {0} người · `hbmasoi dung`': '`hbdice` Bau Cua dice · `hbwerewolf` Werewolf, {0} or more players · `hbwerewolf stop`',
+  '`hbbc` bầu cua · `hbtx` tài xỉu · `hbmasoi` Ma Sói, từ {0} người · `hbmasoi dung`': '`hbdice` Bau Cua dice · `hbsicbo` Tai Xiu (Big/Small) · `hbwerewolf` Werewolf, {0} or more players · `hbwerewolf stop`',
   '`/noitu batdau` nối từ': '`/noitu batdau` Word Chain, in Vietnamese or English',
   '`hblang en` đổi ngôn ngữ của server · `hblang me en` chỉ đổi cho mình bạn': '`hblang vi` change the server language · `hblang me vi` change it just for you',
   '\n**🎣 Câu cá**': '\n**🎣 Fishing**',

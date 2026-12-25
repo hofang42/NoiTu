@@ -3,8 +3,9 @@ import {
   PermissionFlagsBits, SlashCommandBuilder, InteractionContextType,
 } from 'discord.js';
 import { EN_MIN_LETTERS, LANGS, parse, key, tail } from './text.js';
-import { FALLBACK, loadAnimals, loadReactions } from './emoji.js';
-import { BUTTON_PREFIX, MODAL_PREFIX, BauCua, betModal, betReply } from './baucua.js';
+import { FALLBACK, loadAnimals, loadDice, loadReactions } from './emoji.js';
+import { BAUCUA, BauCua, betModal, betReply } from './baucua.js';
+import { TAIXIU, TaiXiu } from './taixiu.js';
 import { COIN, GIFT_DAILY, giftReply, parseAmount } from './economy.js';
 import { EN_T, VI, speak } from './lang.js';
 import { REUSE_AFTER } from './store.js';
@@ -186,6 +187,8 @@ export const command = named(new SlashCommandBuilder(), 'noitu', 'Trò chơi n�
 export const economyCommands = [
   named(new SlashCommandBuilder(), 'baucua', 'Mở ván bầu cua tôm cá trong kênh này')
     .setContexts(InteractionContextType.Guild),
+  named(new SlashCommandBuilder(), 'taixiu', 'Mở ván tài xỉu trong kênh này')
+    .setContexts(InteractionContextType.Guild),
   named(new SlashCommandBuilder(), 'vi', 'Xem số xu của bạn').setContexts(InteractionContextType.Guild),
   named(new SlashCommandBuilder(), 'bxhxu', 'Ai nhiều xu nhất server').setContexts(InteractionContextType.Guild),
   named(new SlashCommandBuilder(), 'choxu', (t) => t`Cho người khác xu (mỗi ngày tối đa ${t.coins(GIFT_DAILY)})`)
@@ -194,8 +197,8 @@ export const economyCommands = [
     .addStringOption((o) => named(o, 'so', 'Số xu, ví dụ 5000, 5.000 hoặc 5k').setRequired(true).setMaxLength(12)),
 ];
 
-/** Lệnh /baucua, /vi, /bxhxu, nút chọn con vật và ô nhập số xu. */
-export async function handleEconomy(interaction, { store, baucua }) {
+/** Lệnh /baucua, /taixiu, /vi, /bxhxu, nút chọn cửa và ô nhập số xu. */
+export async function handleEconomy(interaction, { store, baucua, taixiu }) {
   if (!interaction.inGuild()) return;
   const { channelId, guildId, user } = interaction;
   const t = speak(store, guildId, user.id);
@@ -205,7 +208,7 @@ export async function handleEconomy(interaction, { store, baucua }) {
     if (interaction.commandName === 'vi') {
       const { sent, received } = store.giftedToday(guildId, user.id, baucua.now());
       return whisper([
-        t`Bạn đang có **${t.coins(store.coins(guildId, user.id))}** ${COIN}. Nối từ đúng để kiếm thêm, gõ \`/baucua\` để cược.`,
+        t`Bạn đang có **${t.coins(store.coins(guildId, user.id))}** ${COIN}. Nối từ đúng để kiếm thêm, gõ \`/baucua\` hoặc \`/taixiu\` để cược.`,
         t`Hôm nay còn cho được **${t.coins(GIFT_DAILY - sent)}** và nhận được **${t.coins(GIFT_DAILY - received)}** ${COIN}.`,
       ].join('\n'));
     }
@@ -222,30 +225,33 @@ export async function handleEconomy(interaction, { store, baucua }) {
       const list = store.richest(guildId).map((r, i) => `${i + 1}. <@${r.user_id}>: ${t.coins(r.coins)} 🪙`).join('\n');
       return interaction.reply({ content: t`💰 **Bảng xếp hạng xu**\n${list || t('Chưa có ai.')}`, allowedMentions: { parse: [] } });
     }
-    if (interaction.commandName === 'baucua') {
+    const [table, info] = { baucua: [baucua, BAUCUA], taixiu: [taixiu, TAIXIU] }[interaction.commandName] ?? [];
+    if (table) {
       // Bảng là câu trả lời của lệnh, nên bot không cần quyền gửi tin để mở ván.
-      const opened = await baucua.open(channelId, guildId, {
+      const opened = await table.open(channelId, guildId, {
         post: async (_, board) => (await interaction.reply({ ...board, withResponse: true })).resource.message.id,
         edit: (board) => interaction.editReply(board),
         followUp: async (msg) => (await interaction.followUp(msg)).id,
         editFollowUp: (id, msg) => interaction.webhook.editMessage(id, msg),
       });
-      if (!opened) return whisper(t('Kênh này đang có ván bầu cua. Bấm nút trên bảng để cược.'));
+      if (!opened) return whisper(info.busy(t));
     }
     return;
   }
-  if (interaction.isButton() && interaction.customId.startsWith(BUTTON_PREFIX)) {
-    const animal = interaction.customId.slice(BUTTON_PREFIX.length);
-    const round = store.bcRound(channelId);
-    if (!round || round.message_id !== interaction.message.id || round.ends_at <= baucua.now()) {
-      return whisper(betReply(animal, { error: 'closed' }, t));
+  for (const [table, info] of [[baucua, BAUCUA], [taixiu, TAIXIU]]) {
+    if (interaction.isButton() && interaction.customId.startsWith(info.button)) {
+      const pick = interaction.customId.slice(info.button.length);
+      const round = store.bcRound(channelId, table.kind);
+      if (!round || round.message_id !== interaction.message.id || round.ends_at <= table.now()) {
+        return whisper(betReply(pick, { error: 'closed' }, t, info));
+      }
+      return interaction.showModal(betModal(pick, interaction.message.id, store.coins(guildId, user.id), t, info));
     }
-    return interaction.showModal(betModal(animal, interaction.message.id, store.coins(guildId, user.id), t));
-  }
-  if (interaction.isModalSubmit() && interaction.customId.startsWith(MODAL_PREFIX)) {
-    const [animal, messageId] = interaction.customId.slice(MODAL_PREFIX.length).split(':');
-    const text = interaction.fields.getTextInputValue('amount');
-    return whisper(betReply(animal, baucua.bet({ channelId, messageId, userId: user.id, animal, text }), t));
+    if (interaction.isModalSubmit() && interaction.customId.startsWith(info.modal)) {
+      const [pick, messageId] = interaction.customId.slice(info.modal.length).split(':');
+      const text = interaction.fields.getTextInputValue('amount');
+      return whisper(betReply(pick, table.bet({ channelId, messageId, userId: user.id, animal: pick, text }), t, info));
+    }
   }
 }
 
@@ -425,15 +431,17 @@ export function createBot(deps) {
   });
   let reactions = FALLBACK;
   let animals = {};
+  let dice = {};
   const channel = (id) => client.channels.fetch(id);
   const post = async (id, msg) => (await (await channel(id)).send(msg)).id;
   const edit = async (id, messageId, msg) => { await (await channel(id)).messages.edit(messageId, msg); };
   const { store, dict } = deps;
   const baucua = new BauCua({ store, emoji: (id) => animals[id] ?? null, post, edit });
+  const taixiu = new TaiXiu({ store, emoji: (id) => dice[id] ?? animals[id] ?? null, post, edit });
   const progress = new Progress(store);
   const hunting = new Hunting({ progress });
   const all = {
-    ...deps, baucua, progress, hunting,
+    ...deps, baucua, taixiu, progress, hunting,
     fishing: new Fishing({ progress }),
     vtv: new VuaTiengViet({ store, progress, dict, post }),
     wild: new Wild({ store, hunting, post, edit }),
@@ -456,7 +464,11 @@ export function createBot(deps) {
     } catch (e) {
       console.error('Không lấy được emoji con vật, dùng emoji thường:', e.message);
     }
-    baucua.resume(); // ván bầu cua còn dở lúc bot tắt
+    // Không chờ: ván còn dở phải được trả thưởng ngay, chưa có hình thì dùng emoji thường.
+    loadDice(c.application.emojis).then((loaded) => { dice = loaded; })
+      .catch((e) => console.error('Không lấy được emoji xúc xắc, dùng emoji thường:', e.message));
+    baucua.resume(); // ván cược còn dở lúc bot tắt
+    taixiu.resume();
   });
   client.on(Events.MessageCreate, (m) => handleChat(m, all, reactions).catch((e) => console.error('Lỗi xử lý tin nhắn:', e)));
   client.on(Events.MessageReactionAdd, (reaction, user) => {

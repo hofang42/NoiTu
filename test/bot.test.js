@@ -236,7 +236,7 @@ function interaction(kind, extra) {
 const run = async (d, kind, extra) => { const { i, out } = interaction(kind, extra); await handleEconomy(i, d); return out; };
 
 test('lệnh bầu cua hợp lệ', () => {
-  assert.deepEqual(economyCommands.map((c) => c.toJSON().name), ['baucua', 'vi', 'bxhxu', 'choxu']);
+  assert.deepEqual(economyCommands.map((c) => c.toJSON().name), ['baucua', 'taixiu', 'vi', 'bxhxu', 'choxu']);
 });
 test('mở ván, bấm nút, nhập xu, hết giờ trả thưởng', async () => {
   const d = economy();

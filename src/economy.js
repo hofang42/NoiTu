@@ -30,6 +30,16 @@ export const ANIMALS = [
 ];
 export const ANIMAL = Object.fromEntries(ANIMALS.map((a) => [a.id, a]));
 
+/** Tài xỉu: 3 xúc xắc, ván dài hơn bầu cua vì có nhiều cửa để chọn. */
+export const TX_ROUND_MS = 45_000;
+/**
+ * Cược đúng tổng thì ăn bấy nhiêu lần tiền cược. Tổng càng hiếm trả càng cao, và luôn thấp hơn mức hoà vốn
+ * (tổng 10 ra 27/216, hoà vốn ở 7 lần): trả đồng giá 10 lần thì cược 10 và 11 mãi sẽ ra xu vô hạn.
+ */
+export const TOTAL_ODDS = {
+  3: 180, 4: 60, 5: 30, 6: 18, 7: 12, 8: 8, 9: 7, 10: 6, 11: 6, 12: 7, 13: 8, 14: 12, 15: 18, 16: 30, 17: 60, 18: 180,
+};
+
 export const formatCoins = (n) => n.toLocaleString('vi-VN');
 
 /** "1.000", "1,000", "1000", "1k", "2.5k" → số nguyên; sai dạng → null. */
