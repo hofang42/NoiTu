@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { deck } from '../src/werewolf.js';
 import { START_COINS } from '../src/economy.js';
 import { act, board, ids, press, readRoles, say, text, who, wolves } from './hb-helpers.js';
 
@@ -115,4 +116,93 @@ test('Ma Sói: không ai thao tác thì tự đóng', async () => {
   await d.timers.at(-1)();
   assert.match(text(board(d)), /không ai thao tác/);
   assert.equal(d.werewolf.active('c'), false);
+});
+test('Ma Sói: bộ vai theo số người', () => {
+  for (let n = 5; n <= 15; n++) {
+    const roles = deck(n);
+    const count = (r) => roles.filter((x) => x === r).length;
+    assert.equal(roles.length, n);
+    assert.equal(count('soi'), n < 6 ? 1 : n < 12 ? 2 : 3);
+    assert.deepEqual([count('tientri'), count('baove'), count('phuthuy'), count('thosan')], [1, 1, n >= 6 ? 1 : 0, n >= 8 ? 1 : 0]);
+  }
+});
+test('Ma Sói: quá nửa số phiếu thì treo ngay', async () => {
+  const d = await wolves(5);
+  await press(d, 'p0', d.start);
+  const roles = await readRoles(d, 5);
+  const [wolf] = who(roles, 'soi');
+  await d.timers.at(-1)(); // đêm trôi qua, không ai chết
+  const [vote] = ids(board(d));
+  const others = Object.keys(roles).filter((p) => p !== wolf);
+  await press(d, others[0], vote, [wolf]);
+  await press(d, others[1], vote, [wolf]);
+  assert.equal(d.werewolf.active('c'), true);
+  await press(d, others[2], vote, [wolf]);
+  assert.match(text(board(d)), /Dân làng thắng/);
+});
+test('Ma Sói: Thợ Săn chết thì bắn một người, chỉ Thợ Săn được chọn', async () => {
+  const d = await wolves(8);
+  await press(d, 'p0', d.start);
+  const roles = await readRoles(d, 8);
+  const [hunter] = who(roles, 'thosan');
+  const [w1, w2] = who(roles, 'soi');
+  await d.timers.at(-1)(); // đêm
+  await d.timers.at(-1)(); // phù thủy
+  const [vote] = ids(board(d));
+  for (const p of Object.keys(roles).slice(0, 5)) await press(d, p, vote, [hunter]);
+  const [shoot] = ids(board(d));
+  assert.match(shoot, /:shoot$/);
+  assert.match((await press(d, w2, shoot, [hunter])).whisper.content, /Chỉ Thợ Săn/);
+  await press(d, hunter, shoot, [w1]);
+  assert.match(text(board(d)), new RegExp(`bắn chết <@${w1}>[\\s\\S]*Cả làng đi ngủ`));
+  assert.match((await press(d, hunter, shoot, [w2])).whisper.content, /đã kết thúc/);
+});
+test('Ma Sói: treo máy hai vòng thì bị loại', async () => {
+  const d = await wolves(8);
+  await press(d, 'p0', d.start);
+  const roles = await readRoles(d, 8);
+  const [idle, ...rest] = who(roles, 'dan');
+  const others = Object.keys(roles).filter((p) => p !== idle);
+  assert.equal(rest.length, 1);
+  for (let round = 0; round < 3; round++) {
+    await d.timers.at(-1)();
+    await d.timers.at(-1)();
+    const [vote] = ids(board(d));
+    for (const p of others.slice(0, 2)) await press(d, p, vote, ['skip']);
+    for (const p of others.slice(2)) await press(d, p, vote, [p]);
+    await d.timers.at(-1)();
+    // Vòng đầu mọi người đều đã bấm xem vai nên chưa tính treo máy.
+    assert.equal(text(board(d)).includes(`<@${idle}> bỏ làng`), round === 2, `vòng ${round + 1}`);
+  }
+});
+test('Ma Sói: ngày chốt sớm thì người chưa kịp bầu không bị loại', async () => {
+  const d = await wolves(8);
+  await press(d, 'p0', d.start);
+  const roles = await readRoles(d, 8);
+  const [quiet] = who(roles, 'dan');
+  const others = Object.keys(roles).filter((p) => p !== quiet);
+  for (let round = 0; round < 4; round++) {
+    await d.timers.at(-1)();
+    await d.timers.at(-1)();
+    const [vote] = ids(board(d));
+    // Ai cũng bấm menu ban ngày, trừ một Dân Làng; năm phiếu bỏ qua là chốt.
+    for (const p of others.slice(5)) await press(d, p, vote, [p]);
+    for (const p of others.slice(0, 5)) await press(d, p, vote, ['skip']);
+    assert.doesNotMatch(text(board(d)), /bỏ làng/, `vòng ${round + 1}`);
+  }
+});
+test('Ma Sói: Thợ Săn treo máy bị loại thì không được bắn', async () => {
+  const d = await wolves(8);
+  await press(d, 'p0', d.start);
+  const roles = await readRoles(d, 8);
+  const [hunter] = who(roles, 'thosan');
+  const others = Object.keys(roles).filter((p) => p !== hunter);
+  for (let round = 0; round < 3; round++) {
+    await d.timers.at(-1)();
+    await d.timers.at(-1)();
+    const [vote] = ids(board(d));
+    for (const p of others) await press(d, p, vote, [p]);
+    await d.timers.at(-1)();
+  }
+  assert.match(text(board(d)), new RegExp(`<@${hunter}> bỏ làng[\\s\\S]*Cả làng đi ngủ`));
 });

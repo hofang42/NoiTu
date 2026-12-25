@@ -1,6 +1,6 @@
 import { DatabaseSync } from 'node:sqlite';
 import { key, tail } from './text.js';
-import { BET_MAX, BET_MIN, GIFT_DAILY, GIFT_MIN, START_COINS, WORD_COINS, dailyReward, vnDay } from './economy.js';
+import { BET_MAX, BET_MIN, GIFT_DAILY, GIFT_MIN, START_COINS, WORD_COINS, vnDay } from './economy.js';
 
 /** Từ đã dùng bị khoá cho tới khi kênh có thêm chừng này lượt đúng. */
 export const REUSE_AFTER = 50;
@@ -187,62 +187,22 @@ export class Store {
     return result;
   }
 
-  // --- Điểm danh, tính theo ngày giờ Việt Nam
-  /** { reward, streak, coins }, hoặc { error: 'claimed', streak } nếu hôm nay đã nhận. */
-  claimDaily(guildId, userId, now) {
-    const last = this.#get('SELECT day, streak FROM daily WHERE guild_id = ? AND user_id = ?', guildId, userId);
-    const today = vnDay(now);
-    if (last?.day === today) return { error: 'claimed', streak: last.streak };
-    const streak = last?.day === vnDay(now - 24 * 3600_000) ? last.streak + 1 : 1;
-    const reward = dailyReward(streak);
-    this.#transaction(() => {
-      this.#run('INSERT OR REPLACE INTO daily VALUES (?, ?, ?, ?)', guildId, userId, today, streak);
-      this.#add(guildId, userId, reward);
-    });
-    return { reward, streak, coins: this.coins(guildId, userId) };
-  }
-
   // --- Câu cá và sưu tập thú
+  /** Thời điểm hết chờ, 0 nếu chưa từng dùng. */
+  cooldown(guildId, userId, action) {
+    return this.#get('SELECT until FROM cooldowns WHERE guild_id = ? AND user_id = ? AND action = ?', guildId, userId, action)?.until ?? 0;
+  }
   /** 0 nếu dùng được (và bắt đầu tính giờ chờ), ngược lại là thời điểm hết chờ. */
   takeCooldown(guildId, userId, action, ms, now) {
-    const until = this.#get('SELECT until FROM cooldowns WHERE guild_id = ? AND user_id = ? AND action = ?',
-      guildId, userId, action)?.until ?? 0;
+    const until = this.cooldown(guildId, userId, action);
     if (until > now) return until;
     this.#run('INSERT OR REPLACE INTO cooldowns VALUES (?, ?, ?, ?)', guildId, userId, action, now + ms);
     return 0;
-  }
-  /** Thêm một món, kèm thưởng nếu là lần đầu có. Trả về số lượng đang có. */
-  addItem(guildId, userId, item, firstBonus = 0) {
-    let count;
-    this.#transaction(() => {
-      count = this.#get(`INSERT INTO items VALUES (?, ?, ?, 1)
-        ON CONFLICT DO UPDATE SET count = count + 1 RETURNING count`, guildId, userId, item).count;
-      if (count === 1 && firstBonus) this.#add(guildId, userId, firstBonus);
-    });
-    return count;
   }
   /** Map từ mã món tới số lượng. */
   items(guildId, userId) {
     return new Map(this.#all('SELECT item, count FROM items WHERE guild_id = ? AND user_id = ?', guildId, userId)
       .map((r) => [r.item, r.count]));
-  }
-  /** Bán các món trong `goods` ({ id, price }), giữ lại `keep` con mỗi loại. */
-  sellItems(guildId, userId, goods, keep = 0) {
-    const have = this.items(guildId, userId);
-    let sold = 0;
-    let gain = 0;
-    this.#transaction(() => {
-      for (const { id, price } of goods) {
-        const n = (have.get(id) ?? 0) - keep;
-        if (n <= 0) continue;
-        sold += n;
-        gain += n * price;
-        if (keep) this.#run('UPDATE items SET count = ? WHERE guild_id = ? AND user_id = ? AND item = ?', keep, guildId, userId, id);
-        else this.#run('DELETE FROM items WHERE guild_id = ? AND user_id = ? AND item = ?', guildId, userId, id);
-      }
-      if (gain) this.#add(guildId, userId, gain);
-    });
-    return { sold, gain, coins: this.coins(guildId, userId) };
   }
   rodLevel(guildId, userId) {
     return this.#get('SELECT level FROM rods WHERE guild_id = ? AND user_id = ?', guildId, userId)?.level ?? 1;

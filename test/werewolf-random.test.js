@@ -30,7 +30,7 @@ async function simulate(workerSeed) {
       for (const p of Object.keys(roles)) {
         if (d.posts.length !== before || !d.werewolf.active('c')) break;
         if (random() < 0.1) continue; // có người bỏ lượt
-        if (id.endsWith(':vote')) {
+        if (/:(vote|shoot)$/.test(id)) {
           await press(d, p, id, [pick(board(d).components[0].toJSON().components[0].options).value]);
         } else {
           const { whisper } = await press(d, p, id);

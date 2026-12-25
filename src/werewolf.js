@@ -8,20 +8,28 @@ export const LOBBY_MS = 5 * 60_000;
 export const NIGHT_MS = 45_000;
 export const WITCH_MS = 30_000;
 export const DAY_MS = 120_000;
+export const HUNTER_MS = 30_000;
+/** Bỏ chừng này vòng liền không thao tác gì thì bị loại khỏi ván. */
+const MISS_LIMIT = 2;
 
 export const ROLES = {
   soi: { name: 'Ma Sói', icon: '🐺', about: 'Mỗi đêm cùng bầy sói chọn một người để cắn.' },
   tientri: { name: 'Tiên Tri', icon: '🔮', about: 'Mỗi đêm soi một người xem có phải sói không.' },
   baove: { name: 'Bảo Vệ', icon: '🛡️', about: 'Mỗi đêm bảo vệ một người khỏi sói, không chọn cùng một người hai đêm liền.' },
   phuthuy: { name: 'Phù Thủy', icon: '🧪', about: 'Có một bình cứu và một bình độc, mỗi bình dùng một lần, mỗi đêm dùng tối đa một bình.' },
+  thosan: { name: 'Thợ Săn', icon: '🏹', about: 'Khi chết được bắn một người chết theo.' },
   dan: { name: 'Dân Làng', icon: '👨‍🌾', about: 'Không có năng lực ban đêm. Ban ngày thảo luận và bỏ phiếu tìm sói.' },
 };
 
-/** Bộ vai theo số người: 5 người 1 sói, từ 6 có Phù Thủy và 2 sói, từ 9 có 3 sói, từ 12 có 4 sói. */
+/**
+ * Bộ vai theo số người: 5 người 1 sói, 6 đến 11 người 2 sói, từ 12 người 3 sói.
+ * Số sói chọn theo mô phỏng với đúng bộ vai này; ở bàn từ 9 người, thêm một sói nữa thì phe sói thắng khoảng 55 đến 90%.
+ */
 export function deck(n) {
-  const wolves = n < 6 ? 1 : n < 9 ? 2 : n < 12 ? 3 : 4;
+  const wolves = n < 6 ? 1 : n < 12 ? 2 : 3;
   const roles = [...Array(wolves).fill('soi'), 'tientri', 'baove'];
   if (n >= 6) roles.push('phuthuy');
+  if (n >= 8) roles.push('thosan');
   while (roles.length < n) roles.push('dan');
   return roles;
 }
@@ -159,7 +167,7 @@ export class Werewolf {
       embeds: [this.#embed(`☀️ Ngày ${g.night}`, [
         g.news,
         `\n**Còn sống (${alive.length})**: ${alive.map((p) => tag(p.id)).join(', ')}`,
-        `Thảo luận rồi chọn người bị treo cổ. Hết ${DAY_MS / 1000} giây hoặc đủ phiếu thì chốt, hoà phiếu thì không ai bị treo.`,
+        `Thảo luận rồi chọn người bị treo cổ. Ai quá nửa số phiếu thì bị treo ngay. Hết ${DAY_MS / 1000} giây thì lấy người nhiều phiếu nhất, hoà thì không ai bị treo.`,
         votes.length ? `\n**Phiếu (${votes.length}/${alive.length})**\n${votes.join('\n')}` : '',
       ].join('\n'), 0xf1c40f)],
       components: this.#menu(g, 'vote', 'Bỏ phiếu treo cổ', [...this.#people(alive), { label: 'Bỏ qua, không treo ai', value: 'skip' }]),
@@ -179,7 +187,7 @@ export class Werewolf {
 
   #nightfall(g) {
     g.night++;
-    g.busy = false;
+    g.busy = new Set();
     g.kills = new Map();
     g.seen = null;
     g.shield = null;
@@ -224,31 +232,72 @@ export class Werewolf {
       g.poison = false;
       dead.add(choice);
     }
-    for (const id of dead) this.#player(g, id).alive = false;
     g.news = dead.size
       ? [...dead].map((id) => `💀 ${tag(id)} đã chết trong đêm. Vai: **${label(this.#player(g, id).role)}**.`).join('\n')
       : '🌤️ Đêm qua không ai chết.';
+    await this.#bury(g, dead, () => this.#daybreak(g));
+  }
+
+  async #daybreak(g) {
     if (await this.#won(g, g.news)) return;
     if (this.#games.get(g.channelId) !== g) return;
     g.votes = new Map();
-    await this.#phase(g, 'day', () => this.#dayBoard(g), DAY_MS, () => this.#endDay(g));
+    await this.#phase(g, 'day', () => this.#dayBoard(g), DAY_MS, () => this.#endDay(g, true));
   }
 
-  async #endDay(g) {
+  /** Đánh dấu người chết. Có Thợ Săn thì để Thợ Săn bắn xong rồi mới đi tiếp bằng `next`, trừ khi bị loại vì treo máy. */
+  async #bury(g, ids, next) {
+    for (const id of ids) this.#player(g, id).alive = false;
+    const hunter = [...ids].map((id) => this.#player(g, id)).find((p) => p.role === 'thosan' && !p.left);
+    if (!hunter || !this.#alive(g).length) return next();
+    g.hunter = hunter.id;
+    g.next = next;
+    await this.#phase(g, 'hunter', () => ({
+      embeds: [this.#embed('🏹 Phát súng cuối cùng', `${g.news}\n\n${tag(hunter.id)} là Thợ Săn, có ${HUNTER_MS / 1000} giây để chọn một người chết theo.`, 0xe74c3c)],
+      components: this.#menu(g, 'shoot', 'Chỉ Thợ Săn được chọn', [...this.#people(this.#alive(g)), { label: 'Không bắn ai', value: 'skip' }]),
+      ...silent,
+    }), HUNTER_MS, () => this.#shoot(g, 'skip'));
+  }
+
+  async #shoot(g, choice) {
+    if (g.key) this.#close(g);
+    if (choice !== 'skip') {
+      const p = this.#player(g, choice);
+      p.alive = false;
+      g.news += `\n🏹 Thợ Săn bắn chết ${tag(p.id)}. Vai: **${label(p.role)}**.`;
+    }
+    return g.next();
+  }
+
+  /** `timedOut`: ngày trôi hết giờ, không phải chốt sớm vì đủ phiếu. */
+  async #endDay(g, timedOut = false) {
     this.#close(g);
     // Mọi người đã bỏ đi: đóng ván thay vì lặp đêm ngày mãi.
-    if (!g.busy) return this.#finish(g, '💤 Cả đêm lẫn ngày không ai thao tác, ván Ma Sói đã đóng.');
+    if (!g.busy.size) return this.#finish(g, '💤 Cả đêm lẫn ngày không ai thao tác, ván Ma Sói đã đóng.');
     const top = leaders(g.votes.values());
-    let news = '🤷 Không ai bị treo cổ hôm nay.';
+    const dead = new Set();
+    g.news = '🤷 Không ai bị treo cổ hôm nay.';
     if (top.length === 1 && top[0] !== 'skip') {
-      const p = this.#player(g, top[0]);
-      p.alive = false;
-      news = `⚖️ Dân làng treo cổ ${tag(p.id)}. Vai: **${label(p.role)}**.`;
+      dead.add(top[0]);
+      g.news = `⚖️ Dân làng treo cổ ${tag(top[0])}. Vai: **${label(this.#player(g, top[0]).role)}**.`;
     }
-    if (await this.#won(g, news)) return;
-    if (this.#games.get(g.channelId) !== g) return;
-    g.intro = `${news}\n\n`;
-    await this.#nightfall(g);
+    // Người treo máy làm cả bàn phải chờ hết giờ, nên bị loại sau vài vòng.
+    // Ngày chốt sớm thì ai chưa kịp bầu không bị tính, trừ vai đã bỏ lượt của mình suốt đêm.
+    for (const p of this.#alive(g)) {
+      if (g.busy.has(p.id)) p.missed = 0;
+      else if (timedOut || ['soi', 'tientri', 'baove'].includes(p.role)) p.missed = (p.missed ?? 0) + 1;
+      else continue;
+      if (p.missed < MISS_LIMIT || dead.has(p.id)) continue;
+      dead.add(p.id);
+      p.left = true;
+      g.news += `\n💤 ${tag(p.id)} bỏ làng đi mất. Vai: **${label(p.role)}**.`;
+    }
+    await this.#bury(g, dead, async () => {
+      if (await this.#won(g, g.news)) return;
+      if (this.#games.get(g.channelId) !== g) return;
+      g.intro = `${g.news}\n\n`;
+      await this.#nightfall(g);
+    });
   }
 
   async #won(g, news) {
@@ -283,8 +332,16 @@ export class Werewolf {
     const me = this.#player(g, i.user.id);
     if (g.phase === 'lobby') return this.#inLobby(g, i, action, me, whisper);
     if (!me) return whisper('Bạn không ở trong ván này.');
+    if (action === 'shoot') {
+      if (me.id !== g.hunter) return whisper('Chỉ Thợ Săn được chọn.');
+      const choice = i.values?.[0];
+      if (choice !== 'skip' && !this.#player(g, choice)?.alive) return whisper('Không chọn được người này.');
+      this.#close(g);
+      await Promise.all([i.deferUpdate(), this.#shoot(g, choice).catch((e) => this.#crash(g, e))]);
+      return;
+    }
     if (!me.alive) return whisper(`Bạn đã chết. Vai của bạn là **${label(me.role)}**.`);
-    g.busy = true;
+    g.busy.add(me.id);
     if (action === 'vote') return this.#vote(g, i, me, whisper);
     if (action === 'act') return this.#menuFor(g, me, whisper);
     return this.#act(g, i, me, action, whisper);
@@ -330,7 +387,7 @@ export class Werewolf {
       return whisper(`${intro}\n${g.heal ? (g.victim ? `Đêm nay sói cắn ${tag(g.victim)}.` : 'Đêm nay sói không cắn ai.') : 'Bạn đã hết bình cứu nên không biết ai bị cắn.'}`,
         this.#menu(g, 'witch', 'Chọn cách dùng bình', options));
     }
-    if (me.role === 'dan') return whisper(`${intro}\nNgủ ngon nhé.`);
+    if (me.role === 'dan' || me.role === 'thosan') return whisper(`${intro}\nNgủ ngon nhé.`);
     if (me.role === 'phuthuy') return whisper(`${intro}\nBạn sẽ được gọi sau khi sói chọn xong.`);
     if (me.role === 'tientri' && g.seen) return whisper(`${intro}\nĐêm nay bạn đã soi rồi.`);
     let extra = '';
@@ -379,7 +436,9 @@ export class Werewolf {
     if (choice !== 'skip' && !this.#player(g, choice)?.alive) return whisper('Không bỏ phiếu cho người này được.');
     g.votes.set(me.id, choice);
     const board = this.#dayBoard(g);
-    if (g.votes.size < this.#alive(g).length) return i.update(board);
+    const alive = this.#alive(g).length;
+    const same = [...g.votes.values()].filter((v) => v === choice).length;
+    if (g.votes.size < alive && same <= alive / 2) return i.update(board);
     // Hiện đủ phiếu nhưng gỡ menu, rồi mới chốt.
     const next = this.#endDay(g).catch((e) => this.#crash(g, e));
     await Promise.all([i.update({ ...board, components: [] }), next]);

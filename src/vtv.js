@@ -1,10 +1,13 @@
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder } from 'discord.js';
-import { COIN, VTV_COINS, formatCoins } from './economy.js';
+import { COIN, VTV_COINS, VTV_WIN_COINS, formatCoins } from './economy.js';
 import { key, parse } from './text.js';
 
 export const VTV_NEXT = 'vtv:next';
 export const VTV_MS = 60_000;
 export const VTV_HINT_MS = 30_000;
+export const VTV_ROUNDS_MAX = 10;
+/** Nghỉ giữa hai câu của một trận. */
+export const VTV_BREAK_MS = 4_000;
 
 const letters = (word) => [...key(word).replace(' ', '')];
 const signature = (word) => letters(word).sort().join('');
@@ -22,72 +25,158 @@ export function scramble(word, random = Math.random) {
   return original.reverse();
 }
 
+/** Giải càng sớm càng nhiều xu: từ mức tối đa giảm dần còn một nửa, có gợi ý rồi thì bớt thêm 20%. */
+export const vtvReward = (ms, hinted) =>
+  Math.round(VTV_COINS * (1 - Math.min(ms, VTV_MS) / VTV_MS / 2) * (hinted ? 0.8 : 1) / 10) * 10;
+
 const nextButton = () => [new ActionRowBuilder().addComponents(
   new ButtonBuilder().setCustomId(VTV_NEXT).setLabel('Câu tiếp theo').setStyle(ButtonStyle.Primary))];
 const quiet = { allowedMentions: { parse: [], repliedUser: false } };
 
-/** Vua Tiếng Việt: xáo chữ cái, ai ghép đúng trước thì thắng. Mỗi kênh một câu, giữ trong bộ nhớ. */
+/**
+ * Vua Tiếng Việt: xáo chữ cái, ai ghép đúng trước thì thắng. Chơi từng câu hoặc một trận nhiều câu,
+ * câu sau dài hơn câu trước. Mỗi kênh một trận, giữ trong bộ nhớ.
+ */
 export class VuaTiengViet {
-  #rounds = new Map();
+  #matches = new Map();
 
-  constructor({ store, dict, post, random = Math.random, setTimer = setTimeout, clearTimer = clearTimeout }) {
-    Object.assign(this, { store, dict, post, random, setTimer, clearTimer });
+  constructor({ store, progress, dict, post, random = Math.random, now = Date.now, setTimer = setTimeout, clearTimer = clearTimeout }) {
+    Object.assign(this, { store, progress, dict, post, random, now, setTimer, clearTimer });
   }
 
-  active(channelId) { return this.#rounds.has(channelId); }
+  active(channelId) { return this.#matches.has(channelId); }
+  owner(channelId) { return this.#matches.get(channelId)?.owner; }
 
-  /** false nếu kênh đang có câu chưa giải. */
-  async start(channelId, guildId) {
+  /** false nếu kênh đang chơi. */
+  async start(channelId, guildId, { rounds = 1, owner } = {}) {
     if (this.active(channelId)) return false;
-    const answer = this.dict.randomCommon(this.random);
-    const round = { answer, guildId };
-    this.#rounds.set(channelId, round);
-    const embed = new EmbedBuilder().setColor(0xe67e22).setTitle('👑 Vua Tiếng Việt')
-      .setDescription([
-        `# ${scramble(answer, this.random).join(' / ')}`,
-        `Ghép các chữ trên thành **từ có 2 tiếng** rồi nhắn vào kênh. Đúng trước được **${formatCoins(VTV_COINS)}** ${COIN}.`,
-        `Bạn có ${VTV_MS / 1000} giây.`,
-      ].join('\n'));
+    const match = { channelId, guildId, owner, rounds, played: 0, scores: new Map() };
+    this.#matches.set(channelId, match);
     try {
-      await this.post(channelId, { embeds: [embed], ...quiet });
+      await this.#ask(match);
     } catch (e) {
-      if (this.#rounds.get(channelId) === round) this.#rounds.delete(channelId);
+      this.#drop(match);
       throw e;
     }
-    // Có người giải xong ngay trong lúc đang gửi câu.
-    if (this.#rounds.get(channelId) !== round) return true;
-    round.timer = this.setTimer(() => this.#hint(channelId, round), VTV_HINT_MS);
     return true;
   }
 
-  #hint(channelId, round) {
-    if (this.#rounds.get(channelId) !== round) return;
-    round.timer = this.setTimer(() => this.#expire(channelId, round), VTV_MS - VTV_HINT_MS);
-    const hint = round.answer.split(' ').map((s) => [...s].map((c, i) => (i ? '\\_' : c)).join(' ')).join('   ');
-    return this.post(channelId, { content: `💡 Gợi ý: **${hint}**`, ...quiet })
-      .catch((e) => console.error('Không gửi được gợi ý:', e.message));
+  async stop(channelId) {
+    const match = this.#matches.get(channelId);
+    if (!match) return false;
+    const { round } = match;
+    await this.#finish(match, `🛑 Đã dừng.${round ? ` Đáp án là **${round.answer}**.` : ''}`);
+    return true;
   }
 
-  #expire(channelId, round) {
-    if (this.#rounds.get(channelId) !== round) return;
-    this.#rounds.delete(channelId);
-    return this.post(channelId, { content: `⏰ Hết giờ! Đáp án là **${round.answer}**.`, components: nextButton(), ...quiet })
-      .catch((e) => console.error('Không gửi được đáp án:', e.message));
+  /** Gửi lỗi thì chỉ ghi log, trận vẫn chạy tiếp. */
+  #tell(match, content) {
+    return this.post(match.channelId, { content, ...quiet }).catch((e) => console.error('Không gửi được tin Vua Tiếng Việt:', e.message));
+  }
+  #is(match, round) { return this.#matches.get(match.channelId) === match && match.round === round; }
+  #drop(match) {
+    this.clearTimer(match.timer);
+    match.round = null;
+    if (this.#matches.get(match.channelId) === match) this.#matches.delete(match.channelId);
+  }
+  #later(match, fn, ms) {
+    match.timer = this.setTimer(() => Promise.resolve(fn()).catch((e) => {
+      console.error('Lỗi Vua Tiếng Việt:', e.message);
+      this.#drop(match);
+    }), ms);
+  }
+
+  /** Trận nhiều câu khó dần: 1/3 đầu từ ngắn, 1/3 cuối từ dài. */
+  #word(match) {
+    const stage = match.rounds === 1 ? null : Math.floor(3 * match.played / match.rounds);
+    let word;
+    for (let i = 0; i < 40; i++) {
+      word = this.dict.randomCommon(this.random);
+      const n = letters(word).length;
+      if (stage === null || (stage === 0 ? n <= 6 : stage === 1 ? n >= 6 && n <= 8 : n >= 8)) break;
+    }
+    return word;
+  }
+
+  async #ask(match) {
+    const answer = this.#word(match);
+    const round = { answer, at: this.now(), hinted: false };
+    match.round = round;
+    match.played++;
+    const embed = new EmbedBuilder().setColor(0xe67e22)
+      .setTitle(`👑 Vua Tiếng Việt${match.rounds > 1 ? ` · Câu ${match.played}/${match.rounds}` : ''}`)
+      .setDescription([
+        `# ${scramble(answer, this.random).join(' / ')}`,
+        `Ghép các chữ trên thành **từ có 2 tiếng** rồi nhắn vào kênh. Giải càng nhanh càng nhiều xu, tối đa **${formatCoins(VTV_COINS)}** ${COIN}.`,
+        `Bạn có ${VTV_MS / 1000} giây.`,
+      ].join('\n'));
+    await this.post(match.channelId, { embeds: [embed], ...quiet });
+    if (!this.#is(match, round)) return; // có người giải xong ngay trong lúc gửi câu
+    this.#later(match, () => this.#hint(match, round), VTV_HINT_MS);
+  }
+
+  #hint(match, round) {
+    if (!this.#is(match, round)) return;
+    round.hinted = true;
+    this.#later(match, () => this.#expire(match, round), VTV_MS - VTV_HINT_MS);
+    const hint = round.answer.split(' ').map((s) => [...s].map((c, i) => (i ? '\\_' : c)).join(' ')).join('   ');
+    return this.#tell(match, `💡 Gợi ý: **${hint}**`);
+  }
+
+  async #expire(match, round) {
+    if (!this.#is(match, round)) return;
+    const text = `⏰ Hết giờ! Đáp án là **${round.answer}**.`;
+    if (match.rounds > 1 && match.played < match.rounds) {
+      this.#pause(match);
+      return this.#tell(match, text);
+    }
+    return this.#finish(match, text, true);
+  }
+
+  /** Nghỉ một chút rồi ra câu sau. */
+  #pause(match) {
+    this.clearTimer(match.timer);
+    match.round = null;
+    this.#later(match, () => (this.#matches.get(match.channelId) === match ? this.#ask(match) : null), VTV_BREAK_MS);
+  }
+
+  /** `completed`: câu cuối đã giải xong hoặc hết giờ, không phải bị dừng giữa chừng. */
+  #finish(match, text, completed = false) {
+    this.#drop(match);
+    const lines = text ? [text] : [];
+    if (match.rounds > 1) {
+      const board = [...match.scores].sort((a, b) => b[1].coins - a[1].coins);
+      lines.push('\n🏁 **Kết quả trận**', board.map(([id, s], i) => `${i + 1}. <@${id}>: ${s.right} câu, ${formatCoins(s.coins)} ${COIN}`).join('\n') || 'Không ai giải được câu nào.');
+      // Phải có người thi cùng và chơi hết trận mới có thưởng thêm.
+      if (board.length > 1 && completed) {
+        this.store.addCoins(match.guildId, board[0][0], VTV_WIN_COINS);
+        lines.push(`👑 <@${board[0][0]}> là Vua Tiếng Việt, thưởng thêm **${formatCoins(VTV_WIN_COINS)}** ${COIN}!`);
+      }
+    }
+    return this.post(match.channelId, { content: lines.join('\n'), components: match.rounds > 1 ? [] : nextButton(), ...quiet });
   }
 
   /** true nếu tin nhắn là đáp án đúng. Nhận cả từ khác trong từ điển ghép từ đúng bộ chữ đó. */
   async guess(message) {
-    const round = this.#rounds.get(message.channelId);
+    const match = this.#matches.get(message.channelId);
+    const round = match?.round;
     const word = round && parse('vi', message.content);
     if (!word || signature(word) !== signature(round.answer)) return false;
     if (key(word) !== key(round.answer) && !this.dict.has('vi', word)) return false;
-    this.#rounds.delete(message.channelId);
-    this.clearTimer(round.timer);
-    this.store.addCoins(round.guildId, message.author.id, VTV_COINS);
+    const id = message.author.id;
+    const coins = vtvReward(this.now() - round.at, round.hinted);
+    this.store.addCoins(match.guildId, id, coins);
+    this.progress.bump(match.guildId, id, 'vtv', this.now());
+    const score = match.scores.get(id) ?? { right: 0, coins: 0 };
+    match.scores.set(id, { right: score.right + 1, coins: score.coins + coins });
+    const more = match.rounds > 1 && match.played < match.rounds;
+    if (more) this.#pause(match);
+    else this.#drop(match);
     await message.reply({
-      content: `🎉 <@${message.author.id}> đúng rồi! Từ cần tìm là **${key(word)}**. +${formatCoins(VTV_COINS)} ${COIN}`,
-      components: nextButton(), ...quiet,
-    });
+      content: `🎉 <@${id}> đúng rồi! Từ cần tìm là **${key(word)}**. +${formatCoins(coins)} ${COIN}`,
+      components: match.rounds > 1 ? [] : nextButton(), ...quiet,
+    }).catch((e) => console.error('Không trả lời được:', e.message)); // tin bị xoá thì vẫn phải tổng kết trận
+    if (match.rounds > 1 && !more) await this.#finish(match, '', true);
     return true;
   }
 }

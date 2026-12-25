@@ -45,14 +45,23 @@ Gõ `hbhelp` để xem lệnh ngay trong Discord. Có thể viết liền như `
 
 | Lệnh | Tác dụng |
 |---|---|
-| `hbdaily` | Điểm danh nhận xu. Chuỗi ngày tính theo giờ Việt Nam, mức thưởng tăng đến ngày thứ bảy |
-| `hbvi`, `hbtop`, `hbcho @bạn 5k` | Xem ví, bảng xếp hạng và cho xu |
-| `hbvtv` | Vua Tiếng Việt. Ghép chữ thành từ hai tiếng trong 60 giây |
-| `hbcau`, `hbcan nang`, `hbtui`, `hbban` | Câu cá, nâng cần, xem túi và bán cá |
-| `hbsan`, `hbthu`, `hbban thu` | Săn thú, xem bộ sưu tập và bán thú trùng |
+| `hbdaily` | Điểm danh nhận xu và hộp quà, thưởng tăng đến ngày thứ bảy. Đủ 7 ngày liền được 1 thẻ giữ chuỗi (tối đa 2). Vắng mà hết thẻ thì chuỗi còn một nửa |
+| `hbnv` | Ba nhiệm vụ trong ngày, giống nhau cho cả server. Gõ lại để nhận thưởng |
+| `hbvi`, `hbtop`, `hbtop thu`, `hbcho @bạn 5k` | Xem ví, bảng xếp hạng xu, bảng xếp hạng sưu tập thú và cho xu |
+| `hbvtv`, `hbvtv 5`, `hbvtv dung` | Vua Tiếng Việt: một câu, hoặc trận tối đa 10 câu khó dần có bảng điểm. Giải càng sớm càng nhiều xu |
+| `hbcau` | Quăng câu, chờ 30 giây. Có thể gặp rương báu (xu, mồi, bùa) hoặc cá lớn phải bấm đúng ô hai lần |
+| `hbdi`, `hbmua`, `hbmoi`, `hbcan nang` | Đổi vùng câu (mở theo cấp), mua mồi, móc mồi, nâng cần |
+| `hbtui`, `hbban`, `hbso`, `hbkyluc` | Túi cá, bán cá, sổ cá và cá nặng nhất server |
+| `hbsan`, `hbmo`, `hbthu` | Đi săn, mở hộp quà lấy ngọc, xem bộ sưu tập |
+| `hbdoi ga vit tho`, `hbdau`, `hbdau @bạn` | Chọn đội 3 con, đấu nhận xu theo chuỗi thắng, đấu giao hữu |
+| `hbban thu`, `hbhien`, `hbbay`, `hbbay nang` | Bán thú trùng, đổi thú trùng lấy tinh hoa, đặt và thu bẫy, nâng bẫy |
 | `hbthu bat`, `hbthu tat` | Bật hoặc tắt thú tự xuất hiện trong kênh. Cần quyền Quản lý kênh |
 | `hbbc` | Mở bầu cua |
 | `hbmasoi`, `hbmasoi dung` | Mở phòng Ma Sói cho 5–15 người hoặc dừng ván nếu là chủ phòng hay quản lý kênh |
+
+Mọi con số (tỉ lệ, giá, thời gian chờ, cấp) của câu cá và săn thú nằm trong `src/loot.js`.
+
+Ma Sói có 1 sói ở bàn 5 người, 2 sói từ 6 đến 11 người, 3 sói từ 12 người; Phù Thủy có từ 6 người, Thợ Săn từ 8 người. Ai quá nửa số phiếu thì bị treo ngay, ai treo máy hai vòng liền thì bị loại.
 
 Ma Sói hiện vai và hành động ban đêm riêng cho từng người qua nút bấm. Vua Tiếng Việt và Ma Sói dùng kênh riêng nếu kênh hiện tại đang có ván nối từ. Hai trò này lưu ván đang chơi trong bộ nhớ, nên ván kết thúc khi bot khởi động lại.
 

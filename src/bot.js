@@ -9,6 +9,9 @@ import { COIN, GIFT_DAILY, formatCoins, giftReply, parseAmount } from './economy
 import { REUSE_AFTER } from './store.js';
 import { TAIL_WINS } from './game.js';
 import { handlePrefix } from './prefix.js';
+import { FISH_PREFIX, Fishing } from './fishing.js';
+import { Hunting } from './hunting.js';
+import { Progress } from './progress.js';
 import { VTV_NEXT, VuaTiengViet } from './vtv.js';
 import { WILD_PREFIX, Wild } from './wild.js';
 import { WOLF_PREFIX, Werewolf } from './werewolf.js';
@@ -268,6 +271,7 @@ export async function handleMessage(message, game, reactions = FALLBACK) {
     ? [sourceButton(turn.lang, kind, turn.word)] : [];
   const reply = (content) => message.reply({ content, components, allowedMentions: { parse: [], repliedUser: false } })
     .catch((e) => console.error('Không trả lời được:', e.message));
+  const announce = (msg) => message.channel.send(msg).catch((e) => console.error('Không gửi được tin nối từ:', e.message));
   // Reaction lỗi (tin bị xoá, thiếu quyền) vẫn phải báo từ mới, vì ván đã đổi.
   const react = (kind) => message.react(reactions[kind]).catch((e) => {
     if (reactions[kind] === FALLBACK[kind]) throw e;
@@ -288,7 +292,7 @@ export async function handleMessage(message, game, reactions = FALLBACK) {
     await reply(explain(turn));
   }
   if (turn.result === 'ok' && turn.count === TAIL_WINS - 1) {
-    await message.channel.send({
+    await announce({
       content: `🔥 **${tail(turn.lang, turn.word).toUpperCase()}**: ${turn.count}/${TAIL_WINS}. One more word ending in this letter wins!`,
     });
   }
@@ -302,11 +306,12 @@ export async function handleMessage(message, game, reactions = FALLBACK) {
     // Ván mới có thể đã bị dừng trong lúc chờ thả reaction.
     const next = game.store.game(message.channelId)?.current === turn.next
       ? `\n${lang === 'en' ? 'New round' : 'Ván mới'}: ${prompt(lang, turn.next)}` : '';
-    await message.channel.send({
+    await announce({
       content: why + next,
       allowedMentions: { parse: [] },
     });
   }
+  return turn;
 }
 
 export async function handleCommand(interaction, { game, store, dict, vtv, werewolf }) {
@@ -372,22 +377,25 @@ export async function handleCommand(interaction, { game, store, dict, vtv, werew
   }
 }
 
-/** Nút và menu của Vua Tiếng Việt, thú hoang và Ma Sói. */
-export async function handleGames(interaction, { store, vtv, wild, werewolf }) {
+/** Nút và menu của câu cá, Vua Tiếng Việt, thú hoang và Ma Sói. */
+export async function handleGames(interaction, { store, vtv, wild, werewolf, fishing }) {
   if (!interaction.inGuild() || !(interaction.isButton() || interaction.isStringSelectMenu())) return;
   const { customId, channelId, guildId, user } = interaction;
   const whisper = (content) => interaction.reply({ content, flags: MessageFlags.Ephemeral });
   if (customId.startsWith(WOLF_PREFIX)) return werewolf.handle(interaction);
+  if (customId.startsWith(FISH_PREFIX)) {
+    return fishing.handle({ customId, user, whisper, update: (msg) => interaction.update({ ...msg, allowedMentions: { parse: [] } }) });
+  }
   if (customId === VTV_NEXT) {
     if (store.game(channelId)) return whisper('Kênh này đang có ván nối từ, sang kênh khác chơi nhé.');
     if (werewolf.active(channelId)) return whisper('Kênh này đang chơi Ma Sói, chờ xong ván nhé.');
     if (vtv.active(channelId)) return whisper('Kênh này đang có câu chưa giải.');
-    await Promise.all([interaction.update({ components: [] }), vtv.start(channelId, guildId)]);
+    await Promise.all([interaction.update({ components: [] }), vtv.start(channelId, guildId, { owner: user.id })]);
     return;
   }
   if (customId.startsWith(WILD_PREFIX)) {
-    const board = wild.catch(customId.slice(WILD_PREFIX.length), guildId, user.id);
-    return board ? interaction.update(board) : whisper('Chậm mất rồi, con này không còn ở đây.');
+    const problem = wild.chase(customId.slice(WILD_PREFIX.length), guildId, user.id);
+    return problem ? whisper(problem) : interaction.deferUpdate();
   }
 }
 
@@ -396,7 +404,8 @@ export async function handleChat(message, deps, reactions) {
   if (message.author.bot || !message.inGuild()) return;
   if (await handlePrefix(message, deps)) return;
   if (await deps.vtv.guess(message)) return;
-  await handleMessage(message, deps.game, reactions);
+  const turn = await handleMessage(message, deps.game, reactions);
+  if (turn?.result === 'ok' || turn?.result === 'win') deps.progress.bump(message.guildId, message.author.id, 'noitu', (deps.now ?? Date.now)());
   await deps.wild.tick(message);
 }
 
@@ -413,10 +422,13 @@ export function createBot(deps) {
   const edit = async (id, messageId, msg) => { await (await channel(id)).messages.edit(messageId, msg); };
   const { store, dict } = deps;
   const baucua = new BauCua({ store, emoji: (id) => animals[id] ?? null, post, edit });
+  const progress = new Progress(store);
+  const hunting = new Hunting({ progress });
   const all = {
-    ...deps, baucua,
-    vtv: new VuaTiengViet({ store, dict, post }),
-    wild: new Wild({ store, post, edit }),
+    ...deps, baucua, progress, hunting,
+    fishing: new Fishing({ progress }),
+    vtv: new VuaTiengViet({ store, progress, dict, post }),
+    wild: new Wild({ store, hunting, post, edit }),
     werewolf: new Werewolf({ store, post, edit }),
   };
   client.once(Events.ClientReady, async (c) => {

@@ -5,6 +5,9 @@ import { Store } from '../src/store.js';
 import { Dictionary } from '../src/dictionary.js';
 import { Game } from '../src/game.js';
 import { handleChat, handleGames } from '../src/bot.js';
+import { Fishing } from '../src/fishing.js';
+import { Hunting } from '../src/hunting.js';
+import { Progress } from '../src/progress.js';
 import { VuaTiengViet } from '../src/vtv.js';
 import { Wild } from '../src/wild.js';
 import { Werewolf } from '../src/werewolf.js';
@@ -17,13 +20,16 @@ export function setup() {
   const posts = [];
   const edits = [];
   const timers = [];
+  /** `dice.queue` là các số ngẫu nhiên sắp ra, hết thì luôn ra `dice.value`. */
+  const dice = { value: 0, queue: [], next() { return this.queue.length ? this.queue.shift() : this.value; } };
   const io = {
-    store, dict, now: () => clock.t, random: () => 0,
+    store, dict, progress: new Progress(store), now: () => clock.t, random: () => dice.next(),
     post: async (c, m) => { posts.push(m); return `m${posts.length}`; }, edit: async (c, id, m) => { edits.push([id, m]); },
     setTimer: (fn) => { timers.push(fn); return timers.length - 1; }, clearTimer: (i) => { if (i !== undefined) timers[i] = null; },
   };
   const opened = [];
-  return { ...io, clock, posts, edits, timers, opened, game: new Game({ store, dict }), vtv: new VuaTiengViet(io), wild: new Wild(io),
+  io.hunting = new Hunting(io);
+  return { ...io, dice, fishing: new Fishing(io), clock, posts, edits, timers, opened, game: new Game({ store, dict }), vtv: new VuaTiengViet(io), wild: new Wild(io),
     werewolf: new Werewolf(io), baucua: { open: async (c) => !opened.includes(c) && !!opened.push(c) } };
 }
 export async function say(d, user, content, { admin = false, mentions = [] } = {}) {
@@ -33,7 +39,14 @@ export async function say(d, user, content, { admin = false, mentions = [] } = {
     member: { displayName: user, permissions: { has: (p) => admin && p === PermissionFlagsBits.ManageChannels } },
     mentions: { users: new Map(mentions.map((id) => [id, { id, bot: false }])) },
     react: async (e) => out.reactions.push(e), channel: { send: async () => {} },
-    reply: async (m) => { assert.deepEqual(m.allowedMentions.parse, []); out.replies.push(m.content ?? m.embeds[0].data.description); },
+    reply: async (m) => {
+      const text = m.content ?? m.embeds[0].data.description;
+      assert.deepEqual(m.allowedMentions.parse, []);
+      assert.ok(text.length > 0 && text.length <= 2000, `tin dài ${text.length} ký tự`);
+      out.replies.push(text);
+      out.last = m;
+      return { edit: async (e) => { out.edited = e; } };
+    },
   }, d);
   return out;
 }
@@ -60,7 +73,7 @@ export async function wolves(n, random = () => 0) {
   return d;
 }
 export const board = (d) => d.posts.at(-1);
-export const roleNames = { 'Ma Sói': 'soi', 'Tiên Tri': 'tientri', 'Bảo Vệ': 'baove', 'Phù Thủy': 'phuthuy', 'Dân Làng': 'dan' };
+export const roleNames = { 'Ma Sói': 'soi', 'Tiên Tri': 'tientri', 'Bảo Vệ': 'baove', 'Phù Thủy': 'phuthuy', 'Thợ Săn': 'thosan', 'Dân Làng': 'dan' };
 export async function readRoles(d, n) {
   const roles = {};
   for (let i = 0; i < n; i++) {

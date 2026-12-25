@@ -12,6 +12,8 @@ export const COIN = '🪙';
 /** Điểm danh: tăng dần theo chuỗi ngày liên tiếp, tối đa ở ngày thứ 7. */
 export const dailyReward = (streak) => 1_000 + 500 * (Math.min(streak, 7) - 1);
 export const VTV_COINS = 300;
+/** Thưởng thêm cho người dẫn đầu một trận Vua Tiếng Việt nhiều câu. */
+export const VTV_WIN_COINS = 1_000;
 export const WOLF_COINS = 1_000;
 
 /** Ngày theo giờ Việt Nam (UTC+7), dạng "2026-12-18"; hạn mức cho xu tính lại lúc 0 giờ. */
