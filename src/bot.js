@@ -9,11 +9,11 @@ import { GIFT_DAILY, GIFT_MIN, formatCoins, parseAmount } from './economy.js';
 import { REUSE_AFTER } from './store.js';
 import { TAIL_WINS } from './game.js';
 
+// Từ không có trong từ điển chỉ thả ❌, không trả lời để kênh đỡ rối.
 const EXPLAIN = {
   vi: {
     next: ({ word }) => `**${word}** hợp lệ. Bot chưa kiểm tra được đường nối nên chưa tính lượt. Bạn gửi lại sau nhé.`,
     used: ({ wait }) => `Từ này đã được sử dụng trong ${REUSE_AFTER} lượt gần đây. Bạn có thể dùng lại sau **${wait}** lượt nữa.`,
-    unknown: ({ word }) => `Không tìm thấy **${word}** trong từ điển.`,
     link: ({ need }) => `Từ phải bắt đầu bằng **${need}**.`,
     twice: () => 'Bạn vừa nối rồi, chờ người khác nối tiếp nhé.',
     unsure: ({ word }) => `Chưa tra được **${word}** vì từ điển online đang lỗi. Bạn gửi lại sau nhé.`,
@@ -21,7 +21,6 @@ const EXPLAIN = {
   en: {
     next: ({ word }) => `**${word}** is valid. Could not check for a next word. This turn hasn't been scored. Please try again later.`,
     used: ({ wait }) => `This word was used in the last ${REUSE_AFTER} turns. You can use it again in **${wait}** more ${wait === 1 ? 'turn' : 'turns'}.`,
-    unknown: ({ word }) => `No eligible English entry found for **${word}**. Proper names alone don't count, except months and weekdays.`,
     link: ({ need }) => `The word must start with **${need.toUpperCase()}**.`,
     twice: () => 'You just played. Wait for someone else to go next.',
     short: () => `The word must have at least ${EN_MIN_LETTERS} letters.`,
@@ -273,7 +272,7 @@ export async function handleMessage(message, game, reactions = FALLBACK) {
   if (!turn) return;
   const accepted = turn.result === 'ok' || turn.result === 'win' || turn.reason === 'next';
   const kind = accepted ? game.dict.sourceKind(message.guildId, turn.lang, turn.word) : (turn.reason ?? turn.result);
-  const components = turn.reason === 'next' || kind === 'unknown' || kind === 'unsure'
+  const components = turn.reason === 'next' || kind === 'unsure'
     ? [sourceButton(turn.lang, kind, turn.word)] : [];
   const reply = (content) => message.reply({ content, components, allowedMentions: { parse: [], repliedUser: false } })
     .catch((e) => console.error('Không trả lời được:', e.message));

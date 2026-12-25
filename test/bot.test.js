@@ -39,7 +39,7 @@ test('định nghĩa lệnh hợp lệ', () => {
 test('chơi trọn một ván', async () => {
   const d = setup();
   assert.match(await cmd(d, 'batdau', { ngonngu: 'vi' }), /mẩy may/);
-  assert.deepEqual(await say(d, 'a', 'may ruir'), { reactions: ['❌'], sent: [], replies: ['Không tìm thấy **may ruir** trong từ điển.'] });
+  assert.deepEqual(await say(d, 'a', 'may ruir'), { reactions: ['❌'], sent: [], replies: [] });
   assert.deepEqual(await say(d, 'a', 'may rủi'), { reactions: ['✅', '❓'], sent: [], replies: [] });
   assert.deepEqual(await say(d, 'b', 'rủi ro', true), { reactions: [], sent: [], replies: [] });
   const win = await say(d, 'b', 'rủi ro');
