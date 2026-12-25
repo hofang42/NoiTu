@@ -1,8 +1,9 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import {
-  ActionRowBuilder, ButtonBuilder, ButtonStyle, ContainerBuilder, MessageFlags, ModalBuilder, SeparatorBuilder, TextDisplayBuilder, TextInputBuilder, TextInputStyle,
+  ActionRowBuilder, ButtonBuilder, ButtonStyle, MessageFlags, ModalBuilder, TextInputBuilder, TextInputStyle,
 } from 'discord.js';
+import { card } from './card.js';
 import { COIN, vnDay } from './economy.js';
 import { speak } from './lang.js';
 
@@ -50,16 +51,6 @@ export function paint(guess, answer) {
 const tiles = (word) => [...word].map((c) => String.fromCodePoint(0x1F1E6 + c.charCodeAt(0) - 97)).join(' ');
 
 const ACCENT = { play: 0xf2c230, won: 0x3d9142, lost: 0xc0392b };
-/** Khung Components V2: mỗi khối chữ một phần, cách nhau bằng vạch, nút nằm luôn trong khung. */
-function card(color, blocks, button) {
-  const box = new ContainerBuilder().setAccentColor(color);
-  blocks.filter(Boolean).forEach((text, i) => {
-    if (i) box.addSeparatorComponents(new SeparatorBuilder());
-    box.addTextDisplayComponents(new TextDisplayBuilder().setContent(text));
-  });
-  if (button) box.addActionRowComponents(new ActionRowBuilder().addComponents(button));
-  return { components: [box], flags: MessageFlags.IsComponentsV2, allowedMentions: { parse: [] } };
-}
 /** Tin kiểu cũ còn embed thì không đổi sang khung mới được, nên đăng bảng mới. */
 const renew = (interaction, view, flags = 0) => (interaction.message && !interaction.message.flags.has(MessageFlags.IsComponentsV2)
   ? interaction.reply({ ...view, flags: view.flags | flags }) : interaction.update(view));

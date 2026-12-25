@@ -31,6 +31,11 @@ export class Store {
       CREATE TABLE IF NOT EXISTS tx_bets (
         channel_id TEXT NOT NULL, user_id TEXT NOT NULL, animal TEXT NOT NULL, amount INTEGER NOT NULL,
         PRIMARY KEY (channel_id, user_id, animal));
+      CREATE TABLE IF NOT EXISTS race_rounds (
+        channel_id TEXT PRIMARY KEY, guild_id TEXT NOT NULL, message_id TEXT, ends_at INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS race_bets (
+        channel_id TEXT NOT NULL, user_id TEXT NOT NULL, animal TEXT NOT NULL, amount INTEGER NOT NULL,
+        PRIMARY KEY (channel_id, user_id, animal));
       CREATE TABLE IF NOT EXISTS gifts (
         guild_id TEXT NOT NULL, from_id TEXT NOT NULL, to_id TEXT NOT NULL, amount INTEGER NOT NULL,
         day TEXT NOT NULL, at INTEGER NOT NULL);
@@ -237,7 +242,7 @@ export class Store {
     else this.#run('DELETE FROM wild_channels WHERE channel_id = ?', channelId);
   }
 
-  // --- Ván cược. `kind` chọn bộ bảng: 'bc' là bầu cua, 'tx' là tài xỉu (cột `animal` là cửa đã cược).
+  // --- Ván cược. `kind` chọn bộ bảng: 'bc' là bầu cua, 'tx' là tài xỉu, 'race' là đua vịt (cột `animal` là cửa đã cược).
   bcRound(channelId, kind = 'bc') { return this.#get(`SELECT * FROM ${kind}_rounds WHERE channel_id = ?`, channelId); }
   bcRounds(kind = 'bc') { return this.#all(`SELECT * FROM ${kind}_rounds`); }
   /** false nếu kênh đang có ván. */

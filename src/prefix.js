@@ -1,4 +1,6 @@
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, MessageFlags, PermissionFlagsBits } from 'discord.js';
+import { SIZES } from './auction.js';
+import { BALLOON_MAX, BALLOON_MIN, BALLOON_STAKE } from './balloon.js';
 import { BAUCUA } from './baucua.js';
 import { COIN, GIFT_DAILY, giftReply, parseAmount } from './economy.js';
 import { kilos } from './fishing.js';
@@ -8,6 +10,7 @@ import { POINTS } from './hunting.js';
 import { BOT_LANGS, byCode, code, speak } from './lang.js';
 import { BAITS, BEASTS, CHARMS, FISH, GEMS, PLACES, RODS, TIERS } from './loot.js';
 import { ALL_DONE_COINS, QUEST_COINS, claimQuests } from './quests.js';
+import { RACE } from './race.js';
 import { TAIXIU } from './taixiu.js';
 import { TRIVIA_KINDS, TRIVIA_ROUNDS_MAX } from './trivia.js';
 import { VTV_ROUNDS_MAX } from './vtv.js';
@@ -23,6 +26,9 @@ const ALIASES = {
   cho: ['cho', 'give'],
   bc: ['bc', 'baucua', 'dice'],
   tx: ['tx', 'taixiu', 'sicbo', 'bigsmall'],
+  race: ['race', 'duavit', 'duck'],
+  auction: ['auction', 'daugia'],
+  balloon: ['balloon', 'bongbong', 'bongbay'],
   wordle: ['wordle', 'wd', 'doantu'],
   trivia: ['trivia', 'quiz', 'dovui'],
   vtv: ['vtv', 'vuatiengviet', 'scramble'],
@@ -64,7 +70,7 @@ export function parseCommand(text) {
 }
 
 /** Tên tiếng Anh dùng để gợi ý khi gõ sai. */
-const SUGGEST = ['help', 'daily', 'quest', 'cash', 'top', 'give', 'wordle', 'trivia', 'vtv', 'bc', 'tx', 'werewolf', 'fish', 'inv', 'sell', 'rod', 'go', 'shop', 'buy',
+const SUGGEST = ['help', 'daily', 'quest', 'cash', 'top', 'give', 'wordle', 'trivia', 'vtv', 'bc', 'tx', 'race', 'auction', 'balloon', 'werewolf', 'fish', 'inv', 'sell', 'rod', 'go', 'shop', 'buy',
   'bait', 'dex', 'record', 'hunt', 'zoo', 'open', 'team', 'battle', 'trap', 'sac', 'lang'];
 function distance(a, b) {
   let row = Array.from({ length: b.length + 1 }, (_, i) => i);
@@ -191,6 +197,20 @@ const handlers = {
   },
   async tx({ taixiu, channelId, guildId, reply, t }) {
     if (!await taixiu.open(channelId, guildId)) return reply(TAIXIU.busy(t));
+  },
+  async race({ race, channelId, guildId, reply, t }) {
+    if (!await race.open(channelId, guildId)) return reply(RACE.busy(t));
+  },
+  async auction({ auction, channelId, guildId, args, reply, t }) {
+    const size = args[0] ?? 'small';
+    if (args.length > 1 || !Object.hasOwn(SIZES, size)) return reply(t('Gõ `hbauction` mở kho nhỏ, `hbauction big` kho lớn hoặc `hbauction huge` kho khổng lồ.'));
+    if (!await auction.open(channelId, guildId, size)) return reply(t('Kênh này đang có phiên đấu giá, bấm nút trên bảng để trả giá.'));
+  },
+  async balloon({ balloon, channelId, guildId, userId, args, reply, t }) {
+    const stake = args.length ? parseAmount(args.join('')) : BALLOON_STAKE;
+    if (stake === null || stake < BALLOON_MIN || stake > BALLOON_MAX) return reply(t`Mỗi người góp từ ${t.coins(BALLOON_MIN)} đến ${t.coins(BALLOON_MAX)} ${COIN}, ví dụ \`hbballoon 1k\`.`);
+    const problem = await balloon.open(channelId, guildId, userId, stake, t);
+    if (problem) return reply(problem);
   },
   wordle({ store, wordle, channelId, guildId, userId, args, message, reply, t }) {
     if (['daily', 'ngay'].includes(args[0])) return reply(wordle.invite(t));

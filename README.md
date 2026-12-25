@@ -58,6 +58,9 @@ Gõ `hbhelp`, `/help` hoặc nhắc tên bot để xem lệnh ngay trong Discord
 | `hbzoo on`, `hbzoo off` | Bật hoặc tắt thú tự xuất hiện trong kênh. Cần quyền Quản lý kênh |
 | `hblang en`, `hblang me en` | Đổi ngôn ngữ của server (cần quyền Quản lý server) hoặc chỉ cho mình bạn. Có `vi` và `en`, `hblang me auto` để theo server |
 | `hbbc`, `hbtx` | Mở bầu cua, mở tài xỉu |
+| `hbauction`, `hbauction big`, `hbauction huge` | Đấu giá kho cũ: thấy 2 món, đoán 3 món trùm kín, ai trả cao nhất lấy cả kho |
+| `hbballoon`, `hbballoon 1k` | Thổi bóng bay 2–10 người, mỗi người góp 100 đến 5.000 xu (mặc định 500), ai làm nổ thì mất tiền |
+| `hbrace` | Đua vịt 30 giây đặt cược, trả từ 3,1 đến 18,5 lần tiền cược |
 | `hbwordle` | Cả kênh cùng đoán một từ trên một bảng chung, 8 lượt. `hbwordle en` hoặc `hbwordle vi` để chọn tiếng, không ghi thì theo ngôn ngữ của server. `hbwordle stop` để dừng |
 | `/wordle` hoặc `hbwordle daily` | Đoán từ của ngày kiểu Wordle, 6 lượt, chỉ người chơi thấy bảng. Xong thì bot khoe ô màu ra kênh, không lộ đáp án |
 | `hbtrivia`, `hbtrivia emoji 10`, `hbtrivia stop` | Đố vui trắc nghiệm, mặc định 5 câu, tối đa 15. Loại: `general`, `emoji`, `proverb` |
@@ -94,6 +97,16 @@ Hết giờ bot xóc dĩa vài giây rồi lật lần lượt từng con, con c
 Tài xỉu tính tổng 3 viên xúc xắc. Tài (11–18), Xỉu (3–10), Chẵn, Lẻ ăn 1 lần tiền cược. Cược đúng tổng thì tổng càng hiếm ăn càng nhiều, từ 6 lần (10 và 11) đến 180 lần (3 và 18); bảng tỉ lệ nằm ở `TOTAL_ODDS` trong `src/economy.js` và luôn thấp hơn mức hoà vốn. Một kênh có thể mở bầu cua và tài xỉu cùng lúc.
 
 Mỗi ngày mỗi người **cho tối đa 100.000 xu** và **nhận tối đa 100.000 xu** (tính lại lúc 0 giờ giờ Việt Nam), để không gom xu từ acc phụ về một acc. Mỗi lần cho ít nhất 100 xu, không mất phí.
+
+### Đua vịt, thổi bóng bay, đấu giá kho cũ
+
+Đua vịt dùng chung cách đặt cược với bầu cua. Cơ hội thắng và mức trả của từng con nằm ở `DUCKS` trong `src/race.js`, về lâu dài người chơi lỗ khoảng 6 đến 7,5%.
+
+Thổi bóng bay: bóng nổ ở một hơi bí mật, tới lượt thì chọn thổi 1 hơi hoặc 3 hơi, để quá 12 giây thì tự thổi 1 hơi. Người làm nổ mất tiền góp; người khác lấy lại tiền góp và chia 95% phần đó theo số hơi đã thổi. Mỗi người góp tổng cộng tối đa 40.000 xu mỗi ngày, để dù cố tình thua thì cũng không chuyển được nhiều xu cho người khác.
+
+Đấu giá kho cũ: giá khởi điểm bằng giá các món nhìn thấy cộng 108% giá trung bình của các món trùm kín. Trả giá thì bot giữ xu, bị vượt thì được trả lại ngay. Soi đèn trả phí để xem riêng từng món trùm kín. Kho lớn nhân mọi giá lên 5 lần, kho khổng lồ 25 lần. Bảng đồ nằm ở `GOODS` trong `src/auction.js`; `npm test` kiểm tra rằng soi đèn khéo đến đâu cũng không lời chắc.
+
+Bot tắt giữa ván thổi bóng bay hoặc đấu giá thì lần chạy sau trả lại mọi khoản đang giữ (bảng `pots`). Đua vịt thì chạy tiếp như bầu cua.
 
 Hình con vật vẽ bằng `python scripts/build-animals.py`, hình xúc xắc bằng `python scripts/build-dice.py` (cần Pillow), bot tự tải lên làm emoji của ứng dụng.
 

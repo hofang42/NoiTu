@@ -8,7 +8,7 @@ const HOME = 'home';
 
 /** Từng nhóm lệnh: mỗi dòng một lệnh để đọc được trên điện thoại. */
 const groups = (t) => [
-  { id: 'games', icon: '🎮', name: t('Trò chơi chung'), about: t('Nối từ, đố vui, Ma Sói, bầu cua, tài xỉu'), lines: [
+  { id: 'games', icon: '🎮', name: t('Trò chơi chung'), about: t('Nối từ, đoán từ, đố vui, Ma Sói'), lines: [
     t('`/noitu start` nối từ, chơi cả ngày trong một kênh'),
     t('`hbwordle` cả kênh cùng đoán một từ, thêm `en` hoặc `vi` để chọn tiếng'),
     t('`/wordle` từ của ngày, chơi riêng, thưởng tới 3.000 xu'),
@@ -16,8 +16,15 @@ const groups = (t) => [
     t('`hbtrivia emoji` chọn loại, có `general`, `emoji`, `proverb`'),
     t`\`hbvtv 5\` Vua Tiếng Việt, xáo chữ (tối đa ${VTV_ROUNDS_MAX} câu)`,
     t`\`hbwerewolf\` Ma Sói, từ ${MIN_PLAYERS} người`,
-    t('`hbbc` bầu cua · `hbtx` tài xỉu'),
     t('-# Dừng giữa chừng: `hbwordle stop`, `hbtrivia stop`, `hbvtv stop`, `hbwerewolf stop`'),
+  ] },
+  { id: 'bets', icon: '🎲', name: t('Tiêu xu'), about: t('Đấu giá, thổi bóng bay, đua vịt, bầu cua, tài xỉu'), lines: [
+    t('`hbauction` đấu giá kho cũ, đoán xem trong đó có gì'),
+    t('`hbauction big` kho lớn · `hbauction huge` kho khổng lồ'),
+    t('`hbballoon 500` thổi bóng bay, từ 2 người, ai làm nổ thì thua'),
+    t('`hbrace` đua vịt, cược con về nhất'),
+    t('`hbbc` bầu cua · `hbtx` tài xỉu'),
+    t('-# Xu chỉ để chơi trong bot, không đổi ra tiền thật.'),
   ] },
   { id: 'coins', icon: '🪙', name: t('Xu và nhiệm vụ'), about: t('Điểm danh, ví, bảng xếp hạng, cho xu'), lines: [
     t('`hbdaily` điểm danh, nhận xu và hộp quà'),

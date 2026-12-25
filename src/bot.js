@@ -6,6 +6,10 @@ import { EN_MIN_LETTERS, LANGS, parse, key, tail } from './text.js';
 import { FALLBACK, loadAnimals, loadDice, loadTiles, loadReactions } from './emoji.js';
 import { BAUCUA, BauCua, betModal, betReply } from './baucua.js';
 import { TAIXIU, TaiXiu } from './taixiu.js';
+import { RACE, Race } from './race.js';
+import { AUCTION_PREFIX, Auction } from './auction.js';
+import { BALLOON_PREFIX, Balloon } from './balloon.js';
+import { Pot } from './pot.js';
 import { COIN, GIFT_DAILY, giftReply, parseAmount } from './economy.js';
 import { EN_T, VI, speak } from './lang.js';
 import { REUSE_AFTER } from './store.js';
@@ -207,8 +211,8 @@ export const economyCommands = [
     .addStringOption((o) => named(o, 'amount', 'Số xu, ví dụ 5000, 5.000 hoặc 5k').setRequired(true).setMaxLength(12)),
 ];
 
-/** Lệnh /baucua, /taixiu, /cash, /top, /give, nút chọn cửa và ô nhập số xu. */
-export async function handleEconomy(interaction, { store, baucua, taixiu }) {
+/** Lệnh /baucua, /taixiu, /cash, /top, /give, nút chọn cửa và ô nhập số xu (cả đua vịt). */
+export async function handleEconomy(interaction, { store, baucua, taixiu, race }) {
   if (!interaction.inGuild()) return;
   const { channelId, guildId, user } = interaction;
   const t = speak(store, guildId, user.id);
@@ -249,7 +253,7 @@ export async function handleEconomy(interaction, { store, baucua, taixiu }) {
     }
     return;
   }
-  for (const [table, info] of [[baucua, BAUCUA], [taixiu, TAIXIU]]) {
+  for (const [table, info] of [[baucua, BAUCUA], [taixiu, TAIXIU], [race, RACE]]) {
     if (interaction.isButton() && interaction.customId.startsWith(info.button)) {
       const pick = interaction.customId.slice(info.button.length);
       const round = store.bcRound(channelId, table.kind);
@@ -419,6 +423,8 @@ export async function handleGames(interaction, deps) {
   if (customId.startsWith(HELP_PREFIX)) return handleHelp(interaction, t);
   if (customId.startsWith(RUN_PREFIX)) return handleAction(interaction, deps);
   if (customId.startsWith(WOLF_PREFIX)) return werewolf.handle(interaction);
+  if (customId.startsWith(AUCTION_PREFIX)) return deps.auction.handle(interaction);
+  if (customId.startsWith(BALLOON_PREFIX)) return deps.balloon.handle(interaction);
   if (customId.startsWith(FISH_PREFIX)) {
     return fishing.handle({ customId, guildId, user, whisper, update: (msg) => interaction.update({ ...msg, allowedMentions: { parse: [] } }) });
   }
@@ -470,10 +476,15 @@ export function createBot(deps) {
   const { store, dict } = deps;
   const baucua = new BauCua({ store, emoji: (id) => animals[id] ?? null, post, edit });
   const taixiu = new TaiXiu({ store, emoji: (id) => dice[id] ?? animals[id] ?? null, post, edit });
+  const race = new Race({ store, post, edit });
   const progress = new Progress(store);
+  const pot = new Pot({ store, progress });
+  pot.refundAll(); // ván bị cắt ngang ở lần chạy trước
   const hunting = new Hunting({ progress });
   const all = {
-    ...deps, baucua, taixiu, progress, hunting,
+    ...deps, baucua, taixiu, race, progress, hunting,
+    auction: new Auction({ store, progress, pot, post, edit }),
+    balloon: new Balloon({ store, progress, pot, post, edit }),
     fishing: new Fishing({ progress }),
     vtv: new VuaTiengViet({ store, progress, dict, post }),
     trivia: new Trivia({ store, progress, post, edit }),
@@ -506,6 +517,7 @@ export function createBot(deps) {
       .catch((e) => console.error('Không lấy được ô chữ Wordle, dùng emoji thường:', e.message));
     baucua.resume(); // ván cược còn dở lúc bot tắt
     taixiu.resume();
+    race.resume();
   });
   client.on(Events.MessageCreate, (m) => handleChat(m, all, reactions).catch((e) => console.error('Lỗi xử lý tin nhắn:', e)));
   client.on(Events.MessageReactionAdd, (reaction, user) => {

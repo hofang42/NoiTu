@@ -10,6 +10,10 @@ import { Hunting } from '../src/hunting.js';
 import { Progress } from '../src/progress.js';
 import { VuaTiengViet } from '../src/vtv.js';
 import { Trivia } from '../src/trivia.js';
+import { Auction } from '../src/auction.js';
+import { Balloon } from '../src/balloon.js';
+import { Pot } from '../src/pot.js';
+import { Race } from '../src/race.js';
 import { Wordle } from '../src/wordle.js';
 import { Wild } from '../src/wild.js';
 import { Werewolf } from '../src/werewolf.js';
@@ -29,10 +33,12 @@ export function setup() {
     post: async (c, m) => { posts.push(m); return `m${posts.length}`; }, edit: async (c, id, m) => { edits.push([id, m]); },
     setTimer: (fn) => { timers.push(fn); return timers.length - 1; }, clearTimer: (i) => { if (i !== undefined) timers[i] = null; },
   };
+  Object.assign(io, { pot: new Pot(io), roll: (n) => Math.floor(dice.next() * n), sleep: async () => {} });
   const opened = [];
   const table = () => { const opened = []; return { open: async (c) => !opened.includes(c) && !!opened.push(c) }; };
   io.hunting = new Hunting(io);
   return { ...io, dice, fishing: new Fishing(io), clock, posts, edits, timers, opened, game: new Game({ store, dict }), vtv: new VuaTiengViet(io), wild: new Wild(io), trivia: new Trivia(io), wordle: new Wordle(io),
+    race: new Race(io), auction: new Auction(io), balloon: new Balloon(io),
     werewolf: new Werewolf(io), baucua: { open: async (c) => !opened.includes(c) && !!opened.push(c) }, taixiu: table() };
 }
 export async function say(d, user, content, { admin = false, mentions = [] } = {}) {

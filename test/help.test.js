@@ -7,7 +7,7 @@ import { EN_T, VI } from '../src/lang.js';
 import { parseCommand } from '../src/prefix.js';
 import { ids, press, say, setup, words } from './hb-helpers.js';
 
-const PAGES = ['home', 'games', 'coins', 'fish', 'hunt', 'settings'];
+const PAGES = ['home', 'games', 'bets', 'coins', 'fish', 'hunt', 'settings'];
 
 test('hướng dẫn: trang nào cũng hợp lệ và gọn, lệnh nào cũng gõ được', () => {
   for (const t of [VI, EN_T]) {

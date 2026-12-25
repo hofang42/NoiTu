@@ -39,6 +39,8 @@ export class BauCua {
 
   /** Một viên: con vật ngẫu nhiên. */
   throwOne() { return ANIMALS[this.roll(ANIMALS.length)].id; }
+  /** Cả kết quả, theo thứ tự sẽ lật. */
+  throwAll() { return [this.throwOne(), this.throwOne(), this.throwOne()]; }
   isPick(id) { return Object.hasOwn(ANIMAL, id); }
   /** Số xu trả về cho một cược khi ra `dice`. */
   prize(bet, dice) { return payout(bet.amount, dice.filter((d) => d === bet.animal).length); }
@@ -99,7 +101,7 @@ export class BauCua {
    * Trả thưởng trước khi gửi tin, nên lỗi mạng hay bot tắt giữa chừng không làm mất xu.
    */
   async settle(channelId) {
-    const dice = [this.throwOne(), this.throwOne(), this.throwOne()];
+    const dice = this.throwAll();
     const done = this.store.bcSettle(channelId, (b) => this.prize(b, dice), this.kind);
     if (!done) return null;
     const { round, bets } = done;
@@ -165,13 +167,16 @@ export class BauCua {
     return { embeds: [embed], components: rows, allowedMentions: { parse: [] } };
   }
 
+  /** Hình khi đã lật `shown` con. Chỉ có emoji để Discord hiện cỡ lớn. */
+  picture(dice, shown) { return dice.map((d, i) => (i < shown ? this.icon(d) : this.bowl(i))).join(' '); }
+
   /**
    * Tin kết quả khi đã lật `shown` con: ô chưa lật là bát đang xóc, đủ 3 con thì kèm tổng kết.
-   * Dòng trên chỉ có emoji để Discord hiện cỡ lớn; chữ để trong khung bên dưới.
+   * Hình ở trên, chữ để trong khung bên dưới.
    */
   result(dice, bets, shown = dice.length, t = VI) {
     const quiet = { allowedMentions: { parse: [] } };
-    const content = dice.map((d, i) => (i < shown ? this.icon(d) : this.bowl(i))).join(' ');
+    const content = this.picture(dice, shown, t);
     if (shown < dice.length) {
       const status = new EmbedBuilder().setColor(0xc0392b).setDescription(this.progress(shown, t));
       return { content, embeds: [status], ...quiet };
