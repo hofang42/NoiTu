@@ -9,6 +9,8 @@ import { Fishing } from '../src/fishing.js';
 import { Hunting } from '../src/hunting.js';
 import { Progress } from '../src/progress.js';
 import { VuaTiengViet } from '../src/vtv.js';
+import { Trivia } from '../src/trivia.js';
+import { Wordle } from '../src/wordle.js';
 import { Wild } from '../src/wild.js';
 import { Werewolf } from '../src/werewolf.js';
 
@@ -30,7 +32,7 @@ export function setup() {
   const opened = [];
   const table = () => { const opened = []; return { open: async (c) => !opened.includes(c) && !!opened.push(c) }; };
   io.hunting = new Hunting(io);
-  return { ...io, dice, fishing: new Fishing(io), clock, posts, edits, timers, opened, game: new Game({ store, dict }), vtv: new VuaTiengViet(io), wild: new Wild(io),
+  return { ...io, dice, fishing: new Fishing(io), clock, posts, edits, timers, opened, game: new Game({ store, dict }), vtv: new VuaTiengViet(io), wild: new Wild(io), trivia: new Trivia(io), wordle: new Wordle(io),
     werewolf: new Werewolf(io), baucua: { open: async (c) => !opened.includes(c) && !!opened.push(c) }, taixiu: table() };
 }
 export async function say(d, user, content, { admin = false, mentions = [] } = {}) {
@@ -41,7 +43,7 @@ export async function say(d, user, content, { admin = false, mentions = [] } = {
     mentions: { users: new Map(mentions.map((id) => [id, { id, bot: false }])) },
     react: async (e) => out.reactions.push(e), channel: { send: async () => {} },
     reply: async (m) => {
-      const text = m.content ?? m.embeds[0].data.description;
+      const text = m.content ?? m.embeds?.[0].data.description ?? words(m);
       assert.deepEqual(m.allowedMentions.parse, []);
       assert.ok(text.length > 0 && text.length <= 2000, `tin dài ${text.length} ký tự`);
       out.replies.push(text);
@@ -51,12 +53,17 @@ export async function say(d, user, content, { admin = false, mentions = [] } = {
   }, d);
   return out;
 }
+/** Chữ trong tin kiểu mới (Components V2). */
+export const words = (m) => {
+  const read = (c) => [c.content, ...(c.components ?? []).flatMap(read)].filter(Boolean);
+  return m.components.flatMap((c) => read(c.toJSON())).join('\n');
+};
 export async function press(d, user, customId, values) {
   const out = {};
   await handleGames({
-    customId, values, inGuild: () => true, isButton: () => !values, isStringSelectMenu: () => !!values,
+    customId, values, inGuild: () => true, isButton: () => !values, isRepliable: () => true, isStringSelectMenu: () => !!values,
     channelId: 'c', guildId: 'g', user: { id: user, username: user }, member: { displayName: user },
-    reply: async (m) => { assert.ok(m.flags); out.whisper = m; }, update: async (m) => { out.update = m; }, deferUpdate: async () => {},
+    reply: async (m) => { if (m.flags & 64) out.whisper = m; else { assert.match(customId, /^run:/); out.said = m; } }, update: async (m) => { out.update = m; }, deferUpdate: async () => {}, editReply: async (m) => { out.edited = m; },
   }, d);
   return out;
 }

@@ -1,0 +1,161 @@
+# loại|câu hỏi|đáp án đúng|sai|sai|sai
+general|Thủ đô của Việt Nam là thành phố nào?|Hà Nội|Huế|Đà Nẵng|Hải Phòng
+general|Đỉnh núi cao nhất Việt Nam là đỉnh nào?|Fansipan|Bà Đen|Langbiang|Bạch Mã
+general|Hồ nước ngọt tự nhiên lớn nhất Việt Nam là hồ nào?|Hồ Ba Bể|Hồ Tây|Hồ Gươm|Hồ Xuân Hương
+general|Đảo lớn nhất Việt Nam là đảo nào?|Phú Quốc|Cát Bà|Côn Đảo|Lý Sơn
+general|Hang động tự nhiên lớn nhất thế giới ở Việt Nam tên là gì?|Sơn Đoòng|Phong Nha|Thiên Đường|Hang Én
+general|Phố cổ nào nổi tiếng với đèn lồng và Chùa Cầu?|Hội An|Hà Nội|Đồng Văn|Phố Hiến
+general|Thành phố nào được gọi là thành phố ngàn hoa?|Đà Lạt|Huế|Nha Trang|Cần Thơ
+general|Chợ nổi Cái Răng thuộc thành phố nào?|Cần Thơ|Đà Nẵng|Hải Phòng|Huế
+general|Vịnh Hạ Long thuộc tỉnh nào?|Quảng Ninh|Nghệ An|Thanh Hóa|Khánh Hòa
+general|Truyện Kiều là tác phẩm của ai?|Nguyễn Du|Nguyễn Trãi|Hồ Xuân Hương|Nguyễn Đình Chiểu
+general|Ai là tác giả của "Dế Mèn phiêu lưu ký"?|Tô Hoài|Nam Cao|Kim Lân|Nguyễn Nhật Ánh
+general|Nhân vật Chí Phèo do nhà văn nào sáng tạo?|Nam Cao|Ngô Tất Tố|Vũ Trọng Phụng|Tô Hoài
+general|Ai là tác giả của "Bình Ngô đại cáo"?|Nguyễn Trãi|Lý Thường Kiệt|Trần Hưng Đạo|Lê Lợi
+general|Ai chỉ huy quân dân nhà Trần đánh thắng quân Nguyên trên sông Bạch Đằng năm 1288?|Trần Hưng Đạo|Ngô Quyền|Lê Hoàn|Quang Trung
+general|Ngô Quyền đánh thắng quân Nam Hán trên sông Bạch Đằng năm nào?|938|1010|1288|1428
+general|Vua nào dời đô từ Hoa Lư về Thăng Long?|Lý Thái Tổ|Đinh Tiên Hoàng|Lê Thái Tổ|Trần Thái Tông
+general|Vua Quang Trung tên thật là gì?|Nguyễn Huệ|Nguyễn Ánh|Nguyễn Nhạc|Nguyễn Lữ
+general|Hai Bà Trưng là hai chị em nào?|Trưng Trắc và Trưng Nhị|Triệu Thị Trinh và Lê Chân|Thúy Kiều và Thúy Vân|Tấm và Cám
+general|Chiến thắng Điện Biên Phủ diễn ra năm nào?|1954|1945|1968|1975
+general|Bác Hồ đọc Tuyên ngôn Độc lập ngày 2/9/1945 ở đâu?|Quảng trường Ba Đình|Bến Nhà Rồng|Hồ Gươm|Dinh Độc Lập
+general|Hành tinh nào lớn nhất Hệ Mặt Trời?|Sao Mộc|Sao Thổ|Trái Đất|Sao Hải Vương
+general|Hành tinh nào gần Mặt Trời nhất?|Sao Thủy|Sao Kim|Sao Hỏa|Trái Đất
+general|Hành tinh nào được gọi là hành tinh đỏ?|Sao Hỏa|Sao Kim|Sao Mộc|Sao Thủy
+general|Người đầu tiên đặt chân lên Mặt Trăng là ai?|Neil Armstrong|Yuri Gagarin|Buzz Aldrin|Phạm Tuân
+general|Người Việt Nam đầu tiên bay vào vũ trụ là ai?|Phạm Tuân|Nguyễn Văn Cốc|Trịnh Xuân Thuận|Nguyễn Thành Trung
+general|Công thức hóa học của nước là gì?|H₂O|CO₂|O₂|NaCl
+general|Muối ăn có công thức hóa học là gì?|NaCl|KCl|HCl|NaOH
+general|Khí nào chiếm nhiều nhất trong không khí?|Nitơ|Oxy|Cacbonic|Hydro
+general|Cây xanh hấp thụ khí nào khi quang hợp?|Cacbonic|Oxy|Nitơ|Heli
+general|Kim loại nào ở thể lỏng ở nhiệt độ phòng?|Thủy ngân|Sắt|Nhôm|Chì
+general|Người trưởng thành thường có bao nhiêu xương?|206|106|306|406
+general|Cơ quan nào bơm máu đi khắp cơ thể?|Tim|Phổi|Gan|Thận
+general|Động vật có vú lớn nhất thế giới là con gì?|Cá voi xanh|Voi châu Phi|Hà mã|Cá mập trắng
+general|Con vật nào chạy nhanh nhất trên cạn?|Báo săn|Sư tử|Ngựa|Đà điểu
+general|Con vật nào cao nhất thế giới?|Hươu cao cổ|Voi|Đà điểu|Lạc đà
+general|Con nhện có mấy chân?|8|6|10|12
+general|Bạch tuộc có mấy trái tim?|3|1|2|4
+general|Loài thú nào thực sự biết bay?|Dơi|Sóc bay|Chồn|Cáo
+general|Nước nào có diện tích lớn nhất thế giới?|Nga|Trung Quốc|Mỹ|Canada
+general|Đại dương nào lớn nhất?|Thái Bình Dương|Đại Tây Dương|Ấn Độ Dương|Bắc Băng Dương
+general|Châu lục nào có diện tích lớn nhất?|Châu Á|Châu Phi|Châu Âu|Châu Nam Cực
+general|Đỉnh núi cao nhất thế giới so với mực nước biển?|Everest|K2|Phú Sĩ|Kilimanjaro
+general|Kim tự tháp Giza nằm ở nước nào?|Ai Cập|Mexico|Hy Lạp|Ấn Độ
+general|Tháp Eiffel nằm ở thành phố nào?|Paris|London|Rome|Berlin
+general|Thủ đô của Nhật Bản là gì?|Tokyo|Osaka|Kyoto|Nagoya
+general|Thủ đô của Úc là thành phố nào?|Canberra|Sydney|Melbourne|Perth
+general|Thủ đô của Thái Lan là gì?|Bangkok|Chiang Mai|Phuket|Pattaya
+general|Nước nào có hình chiếc lá phong trên quốc kỳ?|Canada|Thụy Sĩ|Nhật Bản|Phần Lan
+general|Ai vẽ bức "Mona Lisa"?|Leonardo da Vinci|Vincent van Gogh|Pablo Picasso|Michelangelo
+general|Ai đưa ra thuyết tương đối?|Albert Einstein|Isaac Newton|Galileo Galilei|Nikola Tesla
+general|Một đội bóng đá có bao nhiêu cầu thủ trên sân khi bắt đầu trận?|11|10|9|12
+general|Bàn cờ vua có bao nhiêu ô?|64|32|81|100
+general|Cờ tướng có mỗi bên bao nhiêu quân?|16|12|18|20
+general|World Cup bóng đá nam tổ chức mấy năm một lần?|4 năm|2 năm|3 năm|5 năm
+general|Đội tuyển nước nào vô địch World Cup 2022?|Argentina|Pháp|Brazil|Croatia
+general|Đàn guitar thông thường có mấy dây?|6|4|5|8
+general|Đàn bầu của Việt Nam có mấy dây?|1|2|4|16
+general|Màu xanh dương trộn với màu vàng ra màu gì?|Xanh lá|Tím|Cam|Nâu
+general|Năm nhuận có bao nhiêu ngày?|366|365|364|367
+general|Tam giác đều có mỗi góc bao nhiêu độ?|60|45|90|30
+general|Số nguyên tố chẵn duy nhất là số nào?|2|0|4|6
+general|Một tá là bao nhiêu?|12|10|20|24
+general|1 kilobyte theo hệ nhị phân bằng bao nhiêu byte?|1024|1000|512|2048
+general|Tết Trung thu rơi vào ngày nào âm lịch?|Rằm tháng Tám|Rằm tháng Bảy|Rằm tháng Giêng|Mùng 5 tháng Năm
+general|Giỗ Tổ Hùng Vương là ngày nào âm lịch?|Mùng 10 tháng 3|Mùng 3 tháng 3|Mùng 5 tháng 5|Rằm tháng 7
+general|Con giáp nào đứng đầu 12 con giáp?|Tý|Sửu|Dần|Hợi
+general|Trong 12 con giáp Việt Nam, con vật nào thay cho thỏ của Trung Quốc?|Mèo|Chó|Cáo|Chuột
+general|Bánh chưng truyền thống gói bằng lá gì?|Lá dong|Lá sen|Lá tre|Lá bàng
+emoji|🐘 👉 🐭|Đầu voi đuôi chuột|Voi giày ngựa xéo|Được voi đòi tiên|Lấy thúng úp voi
+emoji|🐘 ➡️ 🧚|Được voi đòi tiên|Đầu voi đuôi chuột|Voi giày ngựa xéo|Con rồng cháu tiên
+emoji|🐉 👶 🧚 👶|Con rồng cháu tiên|Rồng đến nhà tôm|Được voi đòi tiên|Con ông cháu cha
+emoji|🐉 ➡️ 🏠 🦐|Rồng đến nhà tôm|Con rồng cháu tiên|Đầu rồng đuôi tôm|Tôm bay lên trời
+emoji|🐸 🕳️ 👀 🌌|Ếch ngồi đáy giếng|Cóc kiện trời|Ếch kêu trời mưa|Nhảy như cóc
+emoji|🐔 🗣️ 🦆|Ông nói gà, bà nói vịt|Gà què ăn quẩn cối xay|Vịt nghe sấm|Trông gà hóa cuốc
+emoji|🦆 👂 ⚡|Vịt nghe sấm|Đàn gảy tai trâu|Nước đổ đầu vịt|Ông nói gà, bà nói vịt
+emoji|💧 ⬇️ 🦆|Nước đổ đầu vịt|Nước đổ lá khoai|Vịt nghe sấm|Nước chảy đá mòn
+emoji|🎸 👂 🐃|Đàn gảy tai trâu|Trâu chậm uống nước đục|Vịt nghe sấm|Trâu buộc ghét trâu ăn
+emoji|🐃 🐌 🥤 🟤|Trâu chậm uống nước đục|Đàn gảy tai trâu|Trâu bò húc nhau|Uống nước nhớ nguồn
+emoji|🐱 🎁 🍖|Mỡ để miệng mèo|Mèo khen mèo dài đuôi|Mèo mù vớ cá rán|Chó treo mèo đậy
+emoji|🐱 🙈 🐟 🍳|Mèo mù vớ cá rán|Mỡ để miệng mèo|Mèo khen mèo dài đuôi|Cá lớn nuốt cá bé
+emoji|🐱 👍 🐱 📏|Mèo khen mèo dài đuôi|Mèo mù vớ cá rán|Mỡ để miệng mèo|Mèo già hóa cáo
+emoji|🐟 😋 🐠|Cá lớn nuốt cá bé|Cá mè một lứa|Mèo mù vớ cá rán|Cá gặp nước
+emoji|🐟 ❤️ 💧|Như cá gặp nước|Cá lớn nuốt cá bé|Nước đổ đầu vịt|Thả con săn sắt bắt con cá rô
+emoji|🐜 🐜 🐜 🏠|Kiến tha lâu cũng đầy tổ|Con ong cái kiến|Đông như kiến|Kiến bò miệng chén
+emoji|💧 ⏳ 🪨|Nước chảy đá mòn|Nước đổ lá khoai|Trứng chọi đá|Chân cứng đá mềm
+emoji|🥚 🥊 🪨|Trứng chọi đá|Nước chảy đá mòn|Trứng khôn hơn vịt|Ném đá giấu tay
+emoji|🪨 🤾 🤚 🙈|Ném đá giấu tay|Trứng chọi đá|Tay làm hàm nhai|Vạch áo cho người xem lưng
+emoji|🥚 🧠 ➡️ 🦆|Trứng khôn hơn vịt|Trứng chọi đá|Vịt nghe sấm|Nước đổ đầu vịt
+emoji|🍎 🤤 🧠 🌳|Ăn quả nhớ kẻ trồng cây|Uống nước nhớ nguồn|Gieo nhân nào gặt quả nấy|Cây ngay không sợ chết đứng
+emoji|🥤 🧠 ⛲|Uống nước nhớ nguồn|Ăn quả nhớ kẻ trồng cây|Trâu chậm uống nước đục|Nước chảy chỗ trũng
+emoji|🔧 ⛓️ ➡️ 🪡|Có công mài sắt có ngày nên kim|Mò kim đáy bể|Lửa thử vàng gian nan thử sức|Kiến tha lâu cũng đầy tổ
+emoji|🔍 🪡 🌊|Mò kim đáy bể|Dã tràng xe cát|Thả hổ về rừng|Có công mài sắt có ngày nên kim
+emoji|🐅 ➡️ 🌳 🌳|Thả hổ về rừng|Cưỡi hổ khó xuống|Hổ phụ sinh hổ tử|Miệng hùm gan sứa
+emoji|🐅 👨 👉 🐯 👶|Hổ phụ sinh hổ tử|Thả hổ về rừng|Con nhà tông không giống lông cũng giống cánh|Cha nào con nấy
+emoji|🔥 🪙 💪|Lửa thử vàng, gian nan thử sức|Tiền trao cháo múc|Đổ thêm dầu vào lửa|Thời gian là vàng
+emoji|⏰ 🟰 🥇|Thời gian là vàng|Im lặng là vàng|Rừng vàng biển bạc|Có mới nới cũ
+emoji|🤫 🟰 🥇|Im lặng là vàng|Thời gian là vàng|Rừng vàng biển bạc|Lời nói gió bay
+emoji|🌳 🥇 🌊 🥈|Rừng vàng biển bạc|Thời gian là vàng|Lên rừng xuống biển|Lửa thử vàng, gian nan thử sức
+emoji|🛢️ ➡️ 🔥|Đổ thêm dầu vào lửa|Lửa thử vàng, gian nan thử sức|Lửa gần rơm lâu ngày cũng bén|Dầu sôi lửa bỏng
+emoji|🔥 ↔️ 🌾|Lửa gần rơm lâu ngày cũng bén|Đổ thêm dầu vào lửa|Ăn cây nào rào cây ấy|Dầu sôi lửa bỏng
+emoji|🏠 🧹 ❄️ 🍚|Nhà sạch thì mát, bát sạch ngon cơm|Ăn trông nồi, ngồi trông hướng|Đói cho sạch, rách cho thơm|Cơm no áo ấm
+emoji|🗣️ 💨 🕊️|Lời nói gió bay|Im lặng là vàng|Gió chiều nào che chiều ấy|Nói có sách mách có chứng
+emoji|1️⃣ 🐴 🤒 🐴 🐴 🚫 🌿|Một con ngựa đau cả tàu bỏ cỏ|Ngựa quen đường cũ|Đơn thương độc mã|Cưỡi ngựa xem hoa
+emoji|🏇 👀 🌸|Cưỡi ngựa xem hoa|Ngựa quen đường cũ|Hoa nhường nguyệt thẹn|Một con ngựa đau cả tàu bỏ cỏ
+emoji|🐴 🧠 🛣️|Ngựa quen đường cũ|Cưỡi ngựa xem hoa|Đi đường vòng|Đơn thương độc mã
+emoji|1️⃣ 🌳 🚫 ⛰️|Một cây làm chẳng nên non|Đứng núi này trông núi nọ|Cây ngay không sợ chết đứng|Rút dây động rừng
+emoji|⛰️ 🧍 👀 🏔️|Đứng núi này trông núi nọ|Một cây làm chẳng nên non|Trèo đèo lội suối|Thả hổ về rừng
+emoji|🐝 🍯 ❤️ 🪰|Mật ngọt chết ruồi|Con ong cái kiến|Ăn mật trả gừng|Ruồi bu mật
+emoji|🍉 🌊 ☀️|Mai An Tiêm và sự tích dưa hấu|Sọ Dừa|Cây tre trăm đốt|Sự tích trầu cau
+emoji|🎋 1️⃣0️⃣0️⃣|Cây tre trăm đốt|Thánh Gióng|Cây khế|Sự tích cây nêu
+emoji|👶 🐴 🔥 🎋|Thánh Gióng|Cây tre trăm đốt|Thạch Sanh|Lạc Long Quân
+emoji|⛰️ 🤴 ⚔️ 🌊 🤴|Sơn Tinh, Thủy Tinh|Lạc Long Quân và Âu Cơ|Mị Châu, Trọng Thủy|Thạch Sanh
+emoji|👧 🐟 👠 👑|Tấm Cám|Sọ Dừa|Mị Châu, Trọng Thủy|Chử Đồng Tử
+emoji|🐦 ⭐ 🥇 🎒|Cây khế|Cây tre trăm đốt|Thạch Sanh|Ông lão đánh cá
+emoji|🍚 🟩 ⚪ 👑|Bánh chưng bánh giầy|Sự tích trầu cau|Sự tích dưa hấu|Tấm Cám
+proverb|Gần mực thì đen, gần đèn thì …|rạng|sáng|tỏ|thơm
+proverb|Công cha như núi …|Thái Sơn|Trường Sơn|Ba Vì|Tản Viên
+proverb|Nghĩa mẹ như nước trong … chảy ra|nguồn|suối|giếng|sông
+proverb|Bầu ơi thương lấy … cùng|bí|mướp|dưa|cà
+proverb|Tuy rằng khác giống nhưng chung một …|giàn|vườn|nhà|cây
+proverb|Nhiễu điều phủ lấy giá …|gương|vàng|đèn|sách
+proverb|Người trong một … phải thương nhau cùng|nước|nhà|làng|họ
+proverb|Đi một ngày đàng, học một … khôn|sàng|nàng|ngày|bàn
+proverb|Tốt gỗ hơn tốt nước …|sơn|men|da|mạ
+proverb|Đói cho sạch, rách cho …|thơm|lành|đẹp|gọn
+proverb|Học ăn, học nói, học gói, học …|mở|viết|làm|hỏi
+proverb|Không thầy đố mày làm …|nên|xong|được|giỏi
+proverb|Muốn sang thì bắc cầu …|Kiều|tre|khỉ|phao
+proverb|Muốn con hay chữ thì yêu lấy …|thầy|sách|trường|vở
+proverb|Một giọt máu đào hơn ao nước …|lã|trong|lợ|mưa
+proverb|Bán anh em xa, mua … gần|láng giềng|họ hàng|bạn bè|chị em
+proverb|Chị ngã em …|nâng|đỡ|khóc|cười
+proverb|Anh em như thể tay …|chân|mặt|áo|ngón
+proverb|Lá lành đùm lá …|rách|xanh|khô|non
+proverb|Tháng bảy mưa gãy cành …|trám|bàng|đa|tre
+proverb|Chuồn chuồn bay thấp thì …|mưa|nắng|bão|gió
+proverb|Đêm tháng năm chưa nằm đã …|sáng|tối|dậy|mơ
+proverb|Ngày tháng mười chưa cười đã …|tối|sáng|khóc|lạnh
+proverb|Nhất nước, nhì phân, tam cần, tứ …|giống|công|đất|trời
+proverb|Tấc đất tấc …|vàng|bạc|gạo|thóc
+proverb|Ở hiền gặp …|lành|may|tốt|bụt
+proverb|Gieo gió gặt …|bão|mưa|lúa|sóng
+proverb|Có chí thì …|nên|giỏi|được|vui
+proverb|Thua keo này bày keo …|khác|sau|nữa|kia
+proverb|Thất bại là mẹ …|thành công|chiến thắng|kinh nghiệm|kiên nhẫn
+proverb|Ăn cây nào … cây ấy|rào|trồng|tưới|chặt
+proverb|Cái nết đánh chết cái …|đẹp|xấu|duyên|sang
+proverb|Lời nói chẳng mất tiền …|mua|bán|tiêu|xài
+proverb|Lựa lời mà nói cho vừa … nhau|lòng|ý|tai|dạ
+proverb|Trong đầm gì đẹp bằng …|sen|súng|bèo|cúc
+proverb|Gần bùn mà chẳng hôi tanh mùi …|bùn|đất|nước|ao
+proverb|Khôn ngoan đối đáp người …|ngoài|trên|dưới|lạ
+proverb|Gà cùng một mẹ chớ hoài đá …|nhau|chơi|đấu|mãi
+proverb|Rượu vào lời …|ra|nói|hay|bay
+proverb|Nước xa không cứu được lửa …|gần|to|cháy|rừng
+proverb|Trăm nghe không bằng một …|thấy|biết|làm|đọc
+proverb|Tay làm hàm nhai, tay quai miệng …|trễ|cười|đói|ngậm
+proverb|Chó treo mèo …|đậy|leo|nằm|rình
+proverb|Thương cho roi cho vọt, ghét cho ngọt cho …|bùi|cay|kẹo|bánh
+proverb|Dù ai đi ngược về xuôi, nhớ ngày Giỗ Tổ mùng … tháng ba|mười|năm|một|ba

@@ -1,5 +1,5 @@
 import {
-  ActionRowBuilder, ButtonBuilder, ButtonStyle, Client, escapeMarkdown, Events, GatewayIntentBits, MessageFlags, Partials,
+  ActionRowBuilder, ActivityType, ButtonBuilder, ButtonStyle, Client, escapeMarkdown, Events, GatewayIntentBits, MessageFlags, Partials,
   PermissionFlagsBits, SlashCommandBuilder, InteractionContextType,
 } from 'discord.js';
 import { EN_MIN_LETTERS, LANGS, parse, key, tail } from './text.js';
@@ -10,10 +10,13 @@ import { COIN, GIFT_DAILY, giftReply, parseAmount } from './economy.js';
 import { EN_T, VI, speak } from './lang.js';
 import { REUSE_AFTER } from './store.js';
 import { TAIL_WINS } from './game.js';
-import { handlePrefix } from './prefix.js';
+import { HELP_PREFIX, handleHelp, helpMessage } from './help.js';
+import { OOPS, RUN_PREFIX, handleAction, handlePrefix } from './prefix.js';
 import { FISH_PREFIX, Fishing } from './fishing.js';
 import { Hunting } from './hunting.js';
 import { Progress } from './progress.js';
+import { TRIVIA_PREFIX, Trivia } from './trivia.js';
+import { WORDLE_PREFIX, Wordle } from './wordle.js';
 import { VTV_NEXT, VuaTiengViet } from './vtv.js';
 import { WILD_PREFIX, Wild } from './wild.js';
 import { WOLF_PREFIX, Werewolf } from './werewolf.js';
@@ -193,6 +196,8 @@ export const economyCommands = [
     .setContexts(InteractionContextType.Guild),
   named(new SlashCommandBuilder(), 'taixiu', 'Mở ván tài xỉu trong kênh này')
     .setContexts(InteractionContextType.Guild),
+  named(new SlashCommandBuilder(), 'wordle', 'Đoán từ của ngày, chỉ bạn thấy bảng đoán').setContexts(InteractionContextType.Guild),
+  named(new SlashCommandBuilder(), 'help', 'Xem các trò chơi và lệnh của bot').setContexts(InteractionContextType.Guild),
   named(new SlashCommandBuilder(), 'cash', 'Xem số xu của bạn').setContexts(InteractionContextType.Guild),
   named(new SlashCommandBuilder(), 'top', 'Ai nhiều xu nhất server').setContexts(InteractionContextType.Guild),
   named(new SlashCommandBuilder(), 'give', (t) => t`Cho người khác xu (mỗi ngày tối đa ${t.coins(GIFT_DAILY)})`)
@@ -396,16 +401,27 @@ export async function handleCommand(interaction, { game, store, dict, vtv, werew
   }
 }
 
-/** Nút và menu của câu cá, Vua Tiếng Việt, thú hoang và Ma Sói. */
-export async function handleGames(interaction, { store, vtv, wild, werewolf, fishing }) {
+/** Lệnh /wordle, nút, menu và ô nhập của câu cá, đố vui, đoán từ, Vua Tiếng Việt, thú hoang và Ma Sói. */
+export async function handleGames(interaction, deps) {
+  const { store, vtv, wild, werewolf, fishing, trivia, wordle } = deps;
+  if (interaction.inGuild() && interaction.isChatInputCommand?.() && interaction.commandName === 'help') {
+    const msg = helpMessage(speak(store, interaction.guildId, interaction.user.id), interaction.user.id);
+    return interaction.reply({ ...msg, flags: msg.flags | MessageFlags.Ephemeral });
+  }
+  if (interaction.inGuild() && (interaction.isChatInputCommand?.() ? interaction.commandName === 'wordle' : interaction.customId?.startsWith(WORDLE_PREFIX))) {
+    return wordle.handle(interaction);
+  }
   if (!interaction.inGuild() || !(interaction.isButton() || interaction.isStringSelectMenu())) return;
   const { customId, channelId, guildId, user } = interaction;
   const t = speak(store, guildId, user.id);
   const whisper = (content) => interaction.reply({ content, flags: MessageFlags.Ephemeral });
+  if (customId.startsWith(HELP_PREFIX)) return handleHelp(interaction, t);
+  if (customId.startsWith(RUN_PREFIX)) return handleAction(interaction, deps);
   if (customId.startsWith(WOLF_PREFIX)) return werewolf.handle(interaction);
   if (customId.startsWith(FISH_PREFIX)) {
     return fishing.handle({ customId, guildId, user, whisper, update: (msg) => interaction.update({ ...msg, allowedMentions: { parse: [] } }) });
   }
+  if (customId.startsWith(TRIVIA_PREFIX)) return whisper(trivia.pick(customId, channelId, user.id, t));
   if (customId === VTV_NEXT) {
     if (store.game(channelId)) return whisper(t('Kênh này đang có ván nối từ, sang kênh khác chơi nhé.'));
     if (werewolf.active(channelId)) return whisper(t('Kênh này đang chơi Ma Sói, chờ xong ván nhé.'));
@@ -429,11 +445,19 @@ export async function handleChat(message, deps, reactions) {
   await deps.wild.tick(message);
 }
 
+/** Báo lỗi cho người vừa bấm, thay vì để Discord hiện "Tương tác này thất bại". */
+export async function apologize(interaction, store) {
+  if (!interaction.isRepliable?.()) return;
+  const msg = { content: OOPS(speak(store, interaction.guildId, interaction.user.id)), flags: MessageFlags.Ephemeral };
+  await (interaction.replied || interaction.deferred ? interaction.followUp(msg) : interaction.reply(msg)).catch(() => {});
+}
+
 export function createBot(deps) {
   const client = new Client({
     intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent,
       GatewayIntentBits.GuildMessageReactions],
     partials: [Partials.Message, Partials.Reaction, Partials.User],
+    presence: { activities: [{ type: ActivityType.Custom, name: 'help', state: 'hbhelp · /help' }] },
   });
   let reactions = FALLBACK;
   let animals = {};
@@ -450,6 +474,8 @@ export function createBot(deps) {
     ...deps, baucua, taixiu, progress, hunting,
     fishing: new Fishing({ progress }),
     vtv: new VuaTiengViet({ store, progress, dict, post }),
+    trivia: new Trivia({ store, progress, post, edit }),
+    wordle: new Wordle({ store, progress, dict }),
     wild: new Wild({ store, hunting, post, edit }),
     werewolf: new Werewolf({ store, post, edit }),
   };
@@ -481,7 +507,7 @@ export function createBot(deps) {
     handleQuestion(reaction, user, deps).catch((e) => console.error('Không gửi được nguồn từ:', e.message));
   });
   client.on(Events.InteractionCreate, (i) => Promise.all([handleCommand(i, all), handleEconomy(i, all), handleSource(i, all), handleGames(i, all)])
-    .catch((e) => console.error('Lỗi xử lý lệnh:', e)));
+    .catch((e) => { console.error('Lỗi xử lý lệnh:', e); return apologize(i, store); }));
   client.on(Events.Error, (e) => console.error('Lỗi kết nối:', e));
   return client;
 }

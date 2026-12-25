@@ -41,7 +41,7 @@ npm start
 
 ## Lệnh gõ nhanh `hb`
 
-Gõ `hbhelp` để xem lệnh ngay trong Discord. Có thể viết liền như `hbdaily` hoặc viết cách như `hb daily`.
+Gõ `hbhelp`, `/help` hoặc nhắc tên bot để xem lệnh ngay trong Discord, chọn nhóm trong menu để xem kỹ. Nút dưới kết quả câu cá, săn thú chạy lệnh cho người bấm. Có thể viết liền như `hbdaily` hoặc viết cách như `hb daily`.
 
 | Lệnh | Tác dụng |
 |---|---|
@@ -58,15 +58,24 @@ Gõ `hbhelp` để xem lệnh ngay trong Discord. Có thể viết liền như `
 | `hbzoo on`, `hbzoo off` | Bật hoặc tắt thú tự xuất hiện trong kênh. Cần quyền Quản lý kênh |
 | `hblang en`, `hblang me en` | Đổi ngôn ngữ của server (cần quyền Quản lý server) hoặc chỉ cho mình bạn. Có `vi` và `en`, `hblang me auto` để theo server |
 | `hbbc`, `hbtx` | Mở bầu cua, mở tài xỉu |
+| `hbwordle` | Cả kênh cùng đoán một từ trên một bảng chung, 8 lượt. `hbwordle stop` để dừng |
+| `/wordle` hoặc `hbwordle daily` | Đoán từ của ngày kiểu Wordle, 6 lượt, chỉ người chơi thấy bảng. Xong thì bot khoe ô màu ra kênh, không lộ đáp án |
+| `hbtrivia`, `hbtrivia emoji 10`, `hbtrivia stop` | Đố vui trắc nghiệm, mặc định 5 câu, tối đa 15. Loại: `general`, `emoji`, `proverb` |
 | `hbwerewolf`, `hbwerewolf stop` | Mở phòng Ma Sói cho 5–15 người hoặc dừng ván nếu là chủ phòng hay quản lý kênh |
 
 Tên lệnh và mã món (`river`, `worm`, `chicken`…) đều là tiếng Anh, trừ tên trò (`hbvtv`, `hbbc`, `hbtx`, `/noitu`, `/baucua`, `/taixiu`); câu trả lời vẫn theo ngôn ngữ đã chọn. Tên tiếng Việt cũ như `hbcau`, `hbsan`, `hbdoi ga vit tho` vẫn gõ được. Tin chung cho cả kênh (Ma Sói, Vua Tiếng Việt, bầu cua, tài xỉu, thú hoang) theo ngôn ngữ của server. Luật và lời nhắc của nối từ theo ngôn ngữ của ván. Bản dịch nằm ở `src/en.js`, thiếu câu nào thì `npm test` báo câu đó.
+
+Bảng chung: ai cũng đoán được, một người muốn đoán hai lượt liền phải chờ 15 giây. Người đoán ra được 400 xu, người góp lượt được 100 xu, mỗi ngày tính thưởng 10 ván. Ván lưu trong database nên khởi động lại vẫn chơi tiếp.
+
+Từ của ngày đổi lúc 0 giờ giờ Việt Nam, mỗi server một từ, danh sách ở `data/wordle-vi.txt` và `data/wordle-en.txt`. Tiếng Việt đoán theo chữ cái không dấu của từ 2 tiếng. Thứ tự từ trộn với chuỗi bí mật trong database nên đọc code không đoán trước được. Đoán càng ít lượt càng nhiều xu, thắng nhiều ngày liền có thêm.
+
+Câu đố vui bằng tiếng Việt, nằm ở `data/trivia.txt`: mỗi dòng gồm loại, câu hỏi, đáp án đúng rồi ba đáp án sai, cách nhau bằng dấu gạch đứng. Mỗi người được trả xu tối đa 30 câu đúng mỗi ngày.
 
 Mọi con số (tỉ lệ, giá, thời gian chờ, cấp) của câu cá và săn thú nằm trong `src/loot.js`.
 
 Ma Sói có 1 sói ở bàn 5 người, 2 sói từ 6 đến 11 người, 3 sói từ 12 người; Phù Thủy có từ 6 người, Thợ Săn từ 8 người. Ai quá nửa số phiếu thì bị treo ngay, ai treo máy hai vòng liền thì bị loại.
 
-Ma Sói hiện vai và hành động ban đêm riêng cho từng người qua nút bấm. Vua Tiếng Việt và Ma Sói dùng kênh riêng nếu kênh hiện tại đang có ván nối từ. Hai trò này lưu ván đang chơi trong bộ nhớ, nên ván kết thúc khi bot khởi động lại.
+Ma Sói hiện vai và hành động ban đêm riêng cho từng người qua nút bấm. Vua Tiếng Việt và Ma Sói dùng kênh riêng nếu kênh hiện tại đang có ván nối từ. Hai trò này và đố vui lưu ván đang chơi trong bộ nhớ, nên ván kết thúc khi bot khởi động lại.
 
 ## Bầu cua, tài xỉu và xu
 

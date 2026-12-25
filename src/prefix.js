@@ -1,14 +1,15 @@
-import { EmbedBuilder, PermissionFlagsBits } from 'discord.js';
+import { ActionRowBuilder, ButtonBuilder, ButtonStyle, MessageFlags, PermissionFlagsBits } from 'discord.js';
 import { BAUCUA } from './baucua.js';
 import { COIN, GIFT_DAILY, giftReply, parseAmount } from './economy.js';
 import { kilos } from './fishing.js';
+import { helpMessage } from './help.js';
 import { POINTS } from './hunting.js';
 import { BOT_LANGS, byCode, code, speak } from './lang.js';
 import { BAITS, BEASTS, CHARMS, FISH, GEMS, PLACES, RODS, TIERS } from './loot.js';
 import { ALL_DONE_COINS, QUEST_COINS, claimQuests } from './quests.js';
 import { TAIXIU } from './taixiu.js';
+import { TRIVIA_KINDS, TRIVIA_ROUNDS_MAX } from './trivia.js';
 import { VTV_ROUNDS_MAX } from './vtv.js';
-import { MIN_PLAYERS } from './werewolf.js';
 
 export const PREFIX = 'hb';
 
@@ -21,6 +22,8 @@ const ALIASES = {
   cho: ['cho', 'give'],
   bc: ['bc', 'baucua', 'dice'],
   tx: ['tx', 'taixiu', 'sicbo', 'bigsmall'],
+  wordle: ['wordle', 'wd', 'doantu'],
+  trivia: ['trivia', 'quiz', 'dovui'],
   vtv: ['vtv', 'vuatiengviet', 'scramble'],
   cau: ['cau', 'cauca', 'fish'],
   can: ['can', 'cancau', 'rod'],
@@ -52,33 +55,46 @@ export function parseCommand(text) {
   const words = text.normalize('NFC').toLowerCase().trim().split(/\s+/);
   if (words[0] === PREFIX) {
     if (words.length === 1) return { name: 'help', args: [] };
-    return { name: COMMANDS.get(words[1]) ?? 'unknown', args: words.slice(2) };
+    const known = COMMANDS.get(words[1]);
+    return known ? { name: known, args: words.slice(2) } : { name: 'unknown', args: words.slice(1) };
   }
   const name = words[0].startsWith(PREFIX) && COMMANDS.get(words[0].slice(PREFIX.length));
   return name ? { name, args: words.slice(1) } : null;
 }
 
-const help = (t) => [
-  t('**Xu và nhiệm vụ**'),
-  t('`hbdaily` điểm danh nhận xu và hộp quà · `hbquest` nhiệm vụ trong ngày'),
-  t('`hbcash` xem xu · `hbtop` ai nhiều xu nhất · `hbgive @bạn 5k` cho xu'),
-  t('\n**Trò chơi chung**'),
-  t`\`hbvtv\` Vua Tiếng Việt · \`hbvtv 5\` trận nhiều câu (tối đa ${VTV_ROUNDS_MAX}) · \`hbvtv stop\``,
-  t`\`hbbc\` bầu cua · \`hbtx\` tài xỉu · \`hbwerewolf\` Ma Sói, từ ${MIN_PLAYERS} người · \`hbwerewolf stop\``,
-  t('`/noitu start` nối từ'),
-  t('`hblang en` đổi ngôn ngữ của server · `hblang me en` chỉ đổi cho mình bạn'),
-  t('\n**🎣 Câu cá**'),
-  t('`hbfish` quăng câu · `hbinv` túi cá · `hbsell` bán hết cá'),
-  t('`hbgo` xem và đổi vùng câu · `hbrod` cần câu, `hbrod up` để nâng'),
-  t('`hbshop` cửa hàng mồi · `hbbait worm` móc mồi · `hbbait none` tháo mồi'),
-  t('`hbdex` sổ cá · `hbrecord` cá nặng nhất server'),
-  t('\n**🏹 Săn thú**'),
-  t('`hbhunt` đi săn · `hbopen` mở hộp quà lấy ngọc · `hbzoo` bộ sưu tập · `hbtop zoo` ai sưu tập giỏi nhất'),
-  t('`hbteam chicken duck rabbit` chọn đội · `hbbattle` đấu thú · `hbbattle @bạn` đấu giao hữu'),
-  t('`hbsell zoo` bán thú trùng · `hbsac` đổi thú trùng lấy tinh hoa'),
-  t('`hbtrap` đặt và thu bẫy tự động · `hbtrap up` nâng bẫy bằng tinh hoa'),
-  t('`hbzoo on` / `hbzoo off` thú tự xuất hiện trong kênh (cần quyền Quản lý kênh)'),
-].join('\n');
+/** Tên tiếng Anh dùng để gợi ý khi gõ sai. */
+const SUGGEST = ['help', 'daily', 'quest', 'cash', 'top', 'give', 'wordle', 'trivia', 'vtv', 'bc', 'tx', 'werewolf', 'fish', 'inv', 'sell', 'rod', 'go', 'shop', 'buy',
+  'bait', 'dex', 'record', 'hunt', 'zoo', 'open', 'team', 'battle', 'trap', 'sac', 'lang'];
+function distance(a, b) {
+  let row = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i];
+    for (let j = 1; j <= b.length; j++) next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    row = next;
+  }
+  return row[b.length];
+}
+/** Lệnh gần giống nhất, chỉ khi sai không quá nửa số chữ. */
+function closest(typed) {
+  if (typed.length > 12) return null;
+  const [best] = SUGGEST.map((name) => [distance(typed, name), name]).sort(([a], [b]) => a - b);
+  return best[0] <= 2 && best[0] <= best[1].length / 2 ? PREFIX + best[1] : null;
+}
+
+export const RUN_PREFIX = 'run:';
+/** Lệnh bấm được bằng nút. Ai bấm thì lệnh chạy cho người đó, nên không cần kiểm tra chủ nút. */
+const ACTIONS = {
+  cau: { icon: '🎣', label: (t) => t('Câu tiếp') },
+  ban: { icon: '💰', label: (t) => t('Bán cá') },
+  tui: { icon: '🎒', label: (t) => t('Túi cá') },
+  san: { icon: '🏹', label: (t) => t('Săn tiếp') },
+  thu: { icon: '🐾', label: (t) => t('Bộ sưu tập') },
+  mo: { icon: '📦', label: (t) => t('Mở hộp quà') },
+  nv: { icon: '📋', label: (t) => t('Nhiệm vụ') },
+  dau: { icon: '⚔️', label: (t) => t('Đấu tiếp') },
+};
+const actions = (t, ...names) => [new ActionRowBuilder().addComponents(names.map((name, i) => new ButtonBuilder().setCustomId(RUN_PREFIX + name)
+  .setEmoji(ACTIONS[name].icon).setLabel(ACTIONS[name].label(t)).setStyle(i ? ButtonStyle.Secondary : ButtonStyle.Primary)))];
 
 const canManage = (message) => !!message.member?.permissions.has(PermissionFlagsBits.ManageChannels);
 const waitUntil = (until) => `<t:${Math.ceil(until / 1000)}:R>`;
@@ -98,7 +114,7 @@ const mentioned = (args) => args.map((a) => /^<@!?(\d+)>$/.exec(a)?.[1]).find(Bo
 const percent = (n) => `${n > 0 ? '+' : ''}${Math.round(n * 100)}%`;
 
 const handlers = {
-  help: ({ reply, t }) => reply({ embeds: [new EmbedBuilder().setColor(0x3498db).setTitle(t('Lệnh của HermesBet')).setDescription(help(t))] }),
+  help: ({ userId, reply, t }) => reply(helpMessage(t, userId)),
   lang({ store, guildId, userId, args, message, reply, t }) {
     // `hblang en me` cũng là đổi cho riêng mình, để gõ ngược không làm đổi cả server.
     const mine = (a) => ['me', 'toi'].includes(a);
@@ -121,7 +137,10 @@ const handlers = {
     const said = speak(store, guildId, me ? userId : undefined); // trả lời luôn bằng ngôn ngữ mới
     return reply(me ? said('🌐 Đã đổi. Từ giờ bot trả lời bạn bằng ngôn ngữ này.') : said('🌐 Đã đổi. Từ giờ bot nói ngôn ngữ này trong server. Ai đã tự chọn ngôn ngữ thì vẫn giữ lựa chọn của mình.'));
   },
-  unknown: ({ reply, t }) => reply(t('Không có lệnh này. Gõ `hbhelp` để xem các lệnh.')),
+  unknown({ args, reply, t }) {
+    const near = closest(args[0]);
+    return reply(near ? t`Không có lệnh này. Ý bạn là \`${near}\`? Gõ \`hbhelp\` để xem các lệnh.` : t('Không có lệnh này. Gõ `hbhelp` để xem các lệnh.'));
+  },
 
   daily({ progress, guildId, userId, now, reply, t }) {
     const r = progress.claimDaily(guildId, userId, now);
@@ -131,7 +150,7 @@ const handlers = {
       r.used ? t`🧊 Đã dùng ${r.used} thẻ giữ chuỗi cho những ngày bạn vắng.` : null,
       r.halved ? t('Bạn vắng lâu quá nên chuỗi còn một nửa.') : null,
       t`-# Đang có ${r.freezes} thẻ giữ chuỗi. Cứ mỗi 7 ngày liền được thêm 1 thẻ, giữ tối đa 2.`,
-    ].filter(Boolean).join('\n'));
+    ].filter(Boolean).join('\n'), actions(t, 'mo', 'nv'));
   },
   nv({ progress, guildId, userId, now, reply, t }) {
     const { list, gained, all } = claimQuests(progress, guildId, userId, now);
@@ -172,6 +191,30 @@ const handlers = {
   async tx({ taixiu, channelId, guildId, reply, t }) {
     if (!await taixiu.open(channelId, guildId)) return reply(TAIXIU.busy(t));
   },
+  wordle({ store, wordle, channelId, guildId, userId, args, message, reply, t }) {
+    if (['daily', 'ngay'].includes(args[0])) return reply(wordle.invite(t));
+    const all = speak(store, guildId); // cả kênh cùng đọc bảng này nên theo ngôn ngữ của server
+    if (!['dung', 'stop'].includes(args[0])) return reply(wordle.roomView(wordle.openRoom(channelId, guildId, userId), all));
+    const room = wordle.room(channelId);
+    if (!room) return reply(t('Kênh này không có ván đoán từ nào.'));
+    if (room.owner !== userId && !canManage(message)) return reply(t('Chỉ người mở hoặc người có quyền **Quản lý kênh** được dừng.'));
+    wordle.closeRoom(channelId);
+    return reply(wordle.roomView(room, all, { over: true }));
+  },
+  async trivia({ trivia, channelId, guildId, userId, args, message, reply, t }) {
+    if (['dung', 'stop'].includes(args[0])) {
+      if (!trivia.active(channelId)) return reply(t('Kênh này không có trận đố vui nào.'));
+      if (trivia.owner(channelId) !== userId && !canManage(message)) return reply(t('Chỉ người mở hoặc người có quyền **Quản lý kênh** được dừng.'));
+      return trivia.stop(channelId);
+    }
+    const kind = args.find((a) => TRIVIA_KINDS.includes(a));
+    const rest = args.filter((a) => a !== kind);
+    const rounds = rest.length ? Number(rest[0]) : undefined;
+    if (rest.length > 1 || (rest.length && (!Number.isInteger(rounds) || rounds < 1 || rounds > TRIVIA_ROUNDS_MAX))) {
+      return reply(t`Gõ \`hbtrivia\`, \`hbtrivia 10\` (tối đa ${TRIVIA_ROUNDS_MAX} câu) hoặc \`hbtrivia emoji 5\`. Các loại: ${TRIVIA_KINDS.map((k) => `\`${k}\``).join(', ')}.`);
+    }
+    if (!await trivia.start(channelId, guildId, { rounds, kind, owner: userId })) return reply(t('Kênh này đang đố vui, chờ xong trận nhé.'));
+  },
   async vtv({ store, vtv, werewolf, channelId, guildId, userId, args, message, reply, t }) {
     if (['dung', 'stop'].includes(args[0])) {
       if (!vtv.active(channelId)) return reply(t('Kênh này không chơi Vua Tiếng Việt.'));
@@ -197,10 +240,10 @@ const handlers = {
   },
 
   // --- Câu cá
-  async cau({ fishing, guildId, userId, reply, t }) {
+  async cau({ fishing, guildId, userId, reply, whisper, t }) {
     const r = fishing.cast(guildId, userId);
-    if (r.until) return reply(t`🎣 Cá chưa cắn câu, thử lại ${waitUntil(r.until)}.`);
-    const sent = await reply({ content: r.text, components: r.components ?? [] });
+    if (r.until) return whisper(t`🎣 Cá chưa cắn câu, thử lại ${waitUntil(r.until)}.`);
+    const sent = await reply({ content: r.text, components: r.components ?? actions(t, 'cau', 'ban', 'tui') });
     r.onSent?.((msg) => sent.edit({ ...msg, allowedMentions: { parse: [] } }));
   },
   di({ fishing, progress, guildId, userId, args, reply, t }) {
@@ -274,7 +317,7 @@ const handlers = {
   tui({ store, fishing, guildId, userId, reply, t }) {
     const have = store.items(guildId, userId);
     const total = Math.round(FISH.reduce((sum, f) => sum + (have.get(f.id) ?? 0) * f.price, 0) * fishing.profile(guildId, userId).price);
-    return reply(total ? t`🎒 **Túi cá**\n${bag(FISH, have, t)}\n\nBán hết được **${t.coins(total)}** ${COIN}, gõ \`hbsell\`.` : t('Túi cá đang trống. Gõ `hbfish` để câu.'));
+    return reply(total ? t`🎒 **Túi cá**\n${bag(FISH, have, t)}\n\nBán hết được **${t.coins(total)}** ${COIN}, gõ \`hbsell\`.` : t('Túi cá đang trống. Gõ `hbfish` để câu.'), total ? actions(t, 'ban', 'cau') : actions(t, 'cau'));
   },
   so({ progress, guildId, userId, reply, t }) {
     const seen = (f) => progress.stat(guildId, userId, `so:${f.id}`) > 0;
@@ -290,9 +333,9 @@ const handlers = {
   },
 
   // --- Săn thú
-  san({ hunting, guildId, userId, reply, t }) {
+  san({ hunting, guildId, userId, reply, whisper, t }) {
     const r = hunting.hunt(guildId, userId);
-    return reply(r.until ? t`🏹 Bạn đang nghỉ mệt, đi săn tiếp ${waitUntil(r.until)}.` : r.text);
+    return r.until ? whisper(t`🏹 Bạn đang nghỉ mệt, đi săn tiếp ${waitUntil(r.until)}.`) : reply(r.text, actions(t, 'san', 'thu', 'mo'));
   },
   mo({ hunting, progress, guildId, userId, reply, t }) {
     const text = hunting.openBoxes(guildId, userId);
@@ -321,11 +364,12 @@ const handlers = {
     return reply(team.length ? t`🛡️ **Đội thú của bạn** (con đầu đứng chắn trước)\n${hunting.describe(team, t)}\n-# Thú trong đội lên cấp khi đi săn và đấu.`
       : t('Bạn chưa có đội. Chọn tối đa 3 con bằng `hbteam chicken duck rabbit`, xem mã từng con ở `hbzoo`.'));
   },
-  dau({ hunting, guildId, userId, args, reply, t }) {
+  dau({ hunting, guildId, userId, args, reply, whisper, t }) {
     const rival = mentioned(args);
     if (args.length && !rival) return reply(t('Gõ `hbbattle` để đấu xếp hạng hoặc `hbbattle @bạn` để đấu giao hữu.'));
     const r = hunting.battle(guildId, userId, rival);
-    return reply(r.until ? t`⚔️ Đội đang nghỉ, đấu tiếp ${waitUntil(r.until)}.` : r.text);
+    if (r.until) return whisper(t`⚔️ Đội đang nghỉ, đấu tiếp ${waitUntil(r.until)}.`);
+    return reply(r.text, rival ? [] : actions(t, 'dau', 'thu'));
   },
   thu({ store, progress, channelId, guildId, userId, args, message, reply, t }) {
     if (['bat', 'on', 'tat', 'off'].includes(args[0])) {
@@ -341,18 +385,38 @@ const handlers = {
   },
 };
 
+const payloadOf = (content, components) => ({
+  ...(typeof content === 'string' ? { content } : content), ...(components?.length ? { components } : {}),
+});
+const run = (name, args, deps, where) => handlers[name]({
+  ...deps, ...where, args, t: speak(deps.store, where.guildId, where.userId), now: (deps.now ?? Date.now)(),
+});
+
 /** true nếu tin nhắn là lệnh `hb` (đã xử lý), false nếu là tin thường. */
 export async function handlePrefix(message, deps) {
-  const command = parseCommand(message.content);
+  // Chỉ nhắc tên bot thì coi như hỏi cách chơi.
+  const called = message.client?.user && new RegExp(`^<@!?${message.client.user.id}>$`).test(message.content.trim());
+  const command = called ? { name: 'help', args: [] } : parseCommand(message.content);
   if (!command) return false;
-  const reply = (payload) => message.reply({
-    ...(typeof payload === 'string' ? { content: payload } : payload),
-    allowedMentions: { parse: [], repliedUser: false },
-  });
-  await handlers[command.name]({
-    ...deps, message, reply, args: command.args, guildId: message.guildId, channelId: message.channelId, userId: message.author.id,
-    t: speak(deps.store, message.guildId, message.author.id),
-    now: (deps.now ?? Date.now)(),
-  });
+  const reply = (content, components) => message.reply({ ...payloadOf(content, components), allowedMentions: { parse: [], repliedUser: false } });
+  try {
+    await run(command.name, command.args, deps, { message, reply, whisper: reply, guildId: message.guildId, channelId: message.channelId, userId: message.author.id });
+  } catch (e) {
+    // Im lặng thì người chơi tưởng bot chết, nên báo một câu rồi mới ghi log.
+    await reply(OOPS(speak(deps.store, message.guildId, message.author.id))).catch(() => {});
+    throw e;
+  }
   return true;
+}
+export const OOPS = (t) => t('😵 Bot vừa gặp lỗi. Bạn thử lại sau ít giây nhé.');
+
+/** Nút chạy lệnh cho người bấm. Tin báo chờ chỉ người bấm thấy, để kênh đỡ rối. */
+export async function handleAction(interaction, deps) {
+  const name = interaction.customId.slice(RUN_PREFIX.length);
+  if (!Object.hasOwn(ACTIONS, name)) return;
+  const send = (flags) => async (content, components) => {
+    await interaction.reply({ ...payloadOf(content, components), ...(flags ? { flags } : {}), allowedMentions: { parse: [] } });
+    return { edit: (msg) => interaction.editReply(msg) };
+  };
+  await run(name, [], deps, { reply: send(), whisper: send(MessageFlags.Ephemeral), guildId: interaction.guildId, channelId: interaction.channelId, userId: interaction.user.id });
 }
