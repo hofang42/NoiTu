@@ -8,6 +8,12 @@ export const ROUND_MS = 30_000;
 export const GIFT_MIN = 100;
 export const GIFT_DAILY = 100_000;
 
+export const COIN = '🪙';
+/** Điểm danh: tăng dần theo chuỗi ngày liên tiếp, tối đa ở ngày thứ 7. */
+export const dailyReward = (streak) => 1_000 + 500 * (Math.min(streak, 7) - 1);
+export const VTV_COINS = 300;
+export const WOLF_COINS = 1_000;
+
 /** Ngày theo giờ Việt Nam (UTC+7), dạng "2026-12-18"; hạn mức cho xu tính lại lúc 0 giờ. */
 export const vnDay = (now) => new Date(now + 7 * 3600_000).toISOString().slice(0, 10);
 
@@ -38,3 +44,14 @@ export function parseAmount(text) {
 
 /** Số xu nhận về cho một cược: hoàn gốc + tiền cược × số lần trúng. */
 export const payout = (amount, hits) => (hits ? amount * (hits + 1) : 0);
+
+export function giftReply(r, to) {
+  switch (r.error) {
+    case 'self': return 'Không cho chính mình xu được.';
+    case 'range': return `Mỗi lần cho ít nhất ${formatCoins(GIFT_MIN)} ${COIN}.`;
+    case 'poor': return `Bạn chỉ còn ${formatCoins(r.coins)} ${COIN}.`;
+    case 'sendCap': return `Mỗi ngày cho tối đa ${formatCoins(GIFT_DAILY)} ${COIN}. Hôm nay bạn còn cho được ${formatCoins(r.left)} ${COIN}.`;
+    case 'recvCap': return `Mỗi ngày nhận tối đa ${formatCoins(GIFT_DAILY)} ${COIN}. Hôm nay <@${to}> còn nhận được ${formatCoins(r.left)} ${COIN}.`;
+  }
+  return 'Không cho được.';
+}

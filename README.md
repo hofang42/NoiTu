@@ -39,6 +39,23 @@ npm start
 
 ⚠️ nghĩa là chưa tra được từ vì nguồn online đang lỗi, hãy gửi lại sau.
 
+## Lệnh gõ nhanh `hb`
+
+Gõ `hbhelp` để xem lệnh ngay trong Discord. Có thể viết liền như `hbdaily` hoặc viết cách như `hb daily`.
+
+| Lệnh | Tác dụng |
+|---|---|
+| `hbdaily` | Điểm danh nhận xu. Chuỗi ngày tính theo giờ Việt Nam, mức thưởng tăng đến ngày thứ bảy |
+| `hbvi`, `hbtop`, `hbcho @bạn 5k` | Xem ví, bảng xếp hạng và cho xu |
+| `hbvtv` | Vua Tiếng Việt. Ghép chữ thành từ hai tiếng trong 60 giây |
+| `hbcau`, `hbcan nang`, `hbtui`, `hbban` | Câu cá, nâng cần, xem túi và bán cá |
+| `hbsan`, `hbthu`, `hbban thu` | Săn thú, xem bộ sưu tập và bán thú trùng |
+| `hbthu bat`, `hbthu tat` | Bật hoặc tắt thú tự xuất hiện trong kênh. Cần quyền Quản lý kênh |
+| `hbbc` | Mở bầu cua |
+| `hbmasoi`, `hbmasoi dung` | Mở phòng Ma Sói cho 5–15 người hoặc dừng ván nếu là chủ phòng hay quản lý kênh |
+
+Ma Sói hiện vai và hành động ban đêm riêng cho từng người qua nút bấm. Vua Tiếng Việt và Ma Sói dùng kênh riêng nếu kênh hiện tại đang có ván nối từ. Hai trò này lưu ván đang chơi trong bộ nhớ, nên ván kết thúc khi bot khởi động lại.
+
 ## Bầu cua tôm cá và xu
 
 Mỗi người có một ví xu riêng ở mỗi server, lần đầu được phát **10.000 xu**. Nối từ đúng được **+100 xu**, thắng ván nối từ được thêm **+2.000 xu**. Xu chỉ để chơi trong bot, không mua bán hay đổi ra tiền thật.

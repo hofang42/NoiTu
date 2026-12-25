@@ -57,6 +57,15 @@ export class Dictionary {
     return found;
   }
 
+  /** Có trong dữ liệu sẵn của bot, không tra mạng. */
+  has(lang, word) { return this.langs[lang].keys.has(key(word)); }
+
+  /** Một từ tiếng Việt thông dụng để làm câu đố. */
+  randomCommon(random = Math.random) {
+    const { starts } = this.langs.vi;
+    return starts[Math.floor(random() * starts.length)];
+  }
+
   sourceKind(guildId, lang, word) {
     if (this.langs[lang].keys.has(key(word))) return 'local';
     if (this.store.isCustom(guildId, lang, word)) return 'custom';

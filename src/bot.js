@@ -5,9 +5,13 @@ import {
 import { EN_MIN_LETTERS, LANGS, parse, key, tail } from './text.js';
 import { FALLBACK, loadAnimals, loadReactions } from './emoji.js';
 import { BUTTON_PREFIX, MODAL_PREFIX, BauCua, betModal, betReply } from './baucua.js';
-import { GIFT_DAILY, GIFT_MIN, formatCoins, parseAmount } from './economy.js';
+import { COIN, GIFT_DAILY, formatCoins, giftReply, parseAmount } from './economy.js';
 import { REUSE_AFTER } from './store.js';
 import { TAIL_WINS } from './game.js';
+import { handlePrefix } from './prefix.js';
+import { VTV_NEXT, VuaTiengViet } from './vtv.js';
+import { WILD_PREFIX, Wild } from './wild.js';
+import { WOLF_PREFIX, Werewolf } from './werewolf.js';
 
 // Từ không có trong từ điển chỉ thả ❌, không trả lời để kênh đỡ rối.
 const EXPLAIN = {
@@ -183,18 +187,6 @@ export const economyCommands = [
     .addStringOption((o) => o.setName('so').setDescription('Số xu, ví dụ 5000, 5.000 hoặc 5k').setRequired(true).setMaxLength(12)),
 ];
 
-const COIN = '🪙';
-function giftReply(r, to) {
-  switch (r.error) {
-    case 'self': return 'Không cho chính mình xu được.';
-    case 'range': return `Mỗi lần cho ít nhất ${formatCoins(GIFT_MIN)} ${COIN}.`;
-    case 'poor': return `Bạn chỉ còn ${formatCoins(r.coins)} ${COIN}.`;
-    case 'sendCap': return `Mỗi ngày cho tối đa ${formatCoins(GIFT_DAILY)} ${COIN}. Hôm nay bạn còn cho được ${formatCoins(r.left)} ${COIN}.`;
-    case 'recvCap': return `Mỗi ngày nhận tối đa ${formatCoins(GIFT_DAILY)} ${COIN}. Hôm nay <@${to}> còn nhận được ${formatCoins(r.left)} ${COIN}.`;
-  }
-  return 'Không cho được.';
-}
-
 /** Lệnh /baucua, /vi, /bxhxu, nút chọn con vật và ô nhập số xu. */
 export async function handleEconomy(interaction, { store, baucua }) {
   if (!interaction.inGuild()) return;
@@ -317,7 +309,7 @@ export async function handleMessage(message, game, reactions = FALLBACK) {
   }
 }
 
-export async function handleCommand(interaction, { game, store, dict }) {
+export async function handleCommand(interaction, { game, store, dict, vtv, werewolf }) {
   if (!interaction.isChatInputCommand() || interaction.commandName !== 'noitu' || !interaction.inGuild()) return;
   const { channelId, guildId, options } = interaction;
   const sub = options.getSubcommand();
@@ -355,6 +347,10 @@ export async function handleCommand(interaction, { game, store, dict }) {
   }
   if (sub === 'batdau') {
     if (current) return whisper(`Kênh này đang có ván ${LANGS[current.lang]}. Dùng \`/noitu dung\` trước nếu muốn mở ván khác.`);
+    // Hai trò này cũng đọc tin nhắn trong kênh, chơi chung thì lời nói thường sẽ bị chấm là từ sai.
+    if (vtv?.active(channelId) || werewolf?.active(channelId)) {
+      return whisper('Kênh này đang chơi Vua Tiếng Việt hoặc Ma Sói. Chờ xong rồi mở ván nối từ nhé.');
+    }
     const lang = options.getString('ngonngu');
     const { word } = game.start(channelId, guildId, lang);
     return interaction.reply(`🎮 Bắt đầu nối từ **${LANGS[lang]}**!\n${prompt(lang, word)}`);
@@ -376,6 +372,34 @@ export async function handleCommand(interaction, { game, store, dict }) {
   }
 }
 
+/** Nút và menu của Vua Tiếng Việt, thú hoang và Ma Sói. */
+export async function handleGames(interaction, { store, vtv, wild, werewolf }) {
+  if (!interaction.inGuild() || !(interaction.isButton() || interaction.isStringSelectMenu())) return;
+  const { customId, channelId, guildId, user } = interaction;
+  const whisper = (content) => interaction.reply({ content, flags: MessageFlags.Ephemeral });
+  if (customId.startsWith(WOLF_PREFIX)) return werewolf.handle(interaction);
+  if (customId === VTV_NEXT) {
+    if (store.game(channelId)) return whisper('Kênh này đang có ván nối từ, sang kênh khác chơi nhé.');
+    if (werewolf.active(channelId)) return whisper('Kênh này đang chơi Ma Sói, chờ xong ván nhé.');
+    if (vtv.active(channelId)) return whisper('Kênh này đang có câu chưa giải.');
+    await Promise.all([interaction.update({ components: [] }), vtv.start(channelId, guildId)]);
+    return;
+  }
+  if (customId.startsWith(WILD_PREFIX)) {
+    const board = wild.catch(customId.slice(WILD_PREFIX.length), guildId, user.id);
+    return board ? interaction.update(board) : whisper('Chậm mất rồi, con này không còn ở đây.');
+  }
+}
+
+/** Một tin nhắn: lệnh `hb` trước, rồi đáp án Vua Tiếng Việt, cuối cùng mới chấm nối từ. */
+export async function handleChat(message, deps, reactions) {
+  if (message.author.bot || !message.inGuild()) return;
+  if (await handlePrefix(message, deps)) return;
+  if (await deps.vtv.guess(message)) return;
+  await handleMessage(message, deps.game, reactions);
+  await deps.wild.tick(message);
+}
+
 export function createBot(deps) {
   const client = new Client({
     intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent,
@@ -385,12 +409,16 @@ export function createBot(deps) {
   let reactions = FALLBACK;
   let animals = {};
   const channel = (id) => client.channels.fetch(id);
-  const baucua = new BauCua({
-    store: deps.store,
-    emoji: (id) => animals[id] ?? null,
-    post: async (id, msg) => (await (await channel(id)).send(msg)).id,
-    edit: async (id, messageId, msg) => { await (await channel(id)).messages.edit(messageId, msg); },
-  });
+  const post = async (id, msg) => (await (await channel(id)).send(msg)).id;
+  const edit = async (id, messageId, msg) => { await (await channel(id)).messages.edit(messageId, msg); };
+  const { store, dict } = deps;
+  const baucua = new BauCua({ store, emoji: (id) => animals[id] ?? null, post, edit });
+  const all = {
+    ...deps, baucua,
+    vtv: new VuaTiengViet({ store, dict, post }),
+    wild: new Wild({ store, post, edit }),
+    werewolf: new Werewolf({ store, post, edit }),
+  };
   client.once(Events.ClientReady, async (c) => {
     console.log(`Đã đăng nhập: ${c.user.tag}`);
     try {
@@ -410,11 +438,11 @@ export function createBot(deps) {
     }
     baucua.resume(); // ván bầu cua còn dở lúc bot tắt
   });
-  client.on(Events.MessageCreate, (m) => handleMessage(m, deps.game, reactions).catch((e) => console.error('Lỗi xử lý tin nhắn:', e)));
+  client.on(Events.MessageCreate, (m) => handleChat(m, all, reactions).catch((e) => console.error('Lỗi xử lý tin nhắn:', e)));
   client.on(Events.MessageReactionAdd, (reaction, user) => {
     handleQuestion(reaction, user, deps).catch((e) => console.error('Không gửi được nguồn từ:', e.message));
   });
-  client.on(Events.InteractionCreate, (i) => Promise.all([handleCommand(i, deps), handleEconomy(i, { ...deps, baucua }), handleSource(i, deps)])
+  client.on(Events.InteractionCreate, (i) => Promise.all([handleCommand(i, all), handleEconomy(i, all), handleSource(i, all), handleGames(i, all)])
     .catch((e) => console.error('Lỗi xử lý lệnh:', e)));
   client.on(Events.Error, (e) => console.error('Lỗi kết nối:', e));
   return client;
