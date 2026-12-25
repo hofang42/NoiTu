@@ -176,8 +176,8 @@ export class BauCua {
       const status = new EmbedBuilder().setColor(0xc0392b).setDescription(this.progress(shown, t));
       return { content, embeds: [status], ...quiet };
     }
-    // Người thắng lên trước, để nếu phải cắt bớt thì không ai mất dòng báo thắng.
-    const lines = [...bets].sort((a, b) => !!b.prize - !!a.prize).map((b) => {
+    // Nhận nhiều xu nhất lên trước, để nếu phải cắt bớt thì không mất dòng thắng lớn.
+    const lines = [...bets].sort((a, b) => b.prize - a.prize).map((b) => {
       const name = `**${this.pickName(b.animal, t)} ${t.coins(b.amount)}** ${COIN}`;
       return b.prize
         ? t`<@${b.user_id}> đã cược ${name} và **thắng ${t.coins(b.prize - b.amount)}** ${COIN}`
