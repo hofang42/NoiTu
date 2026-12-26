@@ -549,7 +549,7 @@ export function createBot(deps) {
     auction: new Auction({ store, progress, pot, post, edit, sleep, track }),
     balloon: new Balloon({ store, progress, pot, post, edit }),
     fishing: new Fishing({ progress }),
-    vtv: new VuaTiengViet({ store, progress, dict, post }),
+    vtv: new VuaTiengViet({ store, progress, dict, post, edit }),
     trivia: new Trivia({ store, progress, post, edit }),
     wordle: new Wordle({ store, progress, dict, tiles: () => tiles }),
     wild: new Wild({ store, hunting, post, edit }),

@@ -398,3 +398,41 @@ test('Vua Tiếng Việt: lộ đáp án thì có nút xem nghĩa, bấm câu ti
   await say(d, 'a', 'hbvtv stop'); // đang nghỉ giữa hai câu
   assert.deepEqual(ids(d.posts.at(-1)), []);
 });
+test('Vua Tiếng Việt: bảng đếm ngược, giải xong, hết giờ hay dừng thì bảng ngừng đếm và hiện đáp án', async () => {
+  const d = setup();
+  const text = (m) => m.embeds[0].data.description;
+  const at = Math.ceil((d.clock.t + 60_000) / 1000);
+  await say(d, 'a', 'hbvtv');
+  assert.match(text(d.posts[0]), new RegExp(`Hết giờ <t:${at}:R>`));
+  const letters = text(d.posts[0]).split('\n')[0];
+  await say(d, 'b', 'sinh học');
+  const closed = (word) => {
+    const [id, m] = d.edits.at(-1);
+    assert.doesNotMatch(text(m), /<t:/);
+    assert.match(text(m), new RegExp(`Đáp án: \\*\\*${word}\\*\\*`));
+    return [id, m];
+  };
+  const [id, board] = closed('sinh học');
+  assert.equal(id, 'm1');
+  assert.equal(text(board).split('\n')[0], letters); // chữ không bị xáo lại
+  await say(d, 'a', 'hbvtv 2');
+  await d.timers.at(-1)();
+  await d.timers.at(-1)();
+  assert.match(closed('học sinh')[1].embeds[0].data.title, /Câu 1\/2/);
+  await d.timers.at(-1)();
+  await say(d, 'a', 'hbvtv stop');
+  assert.match(closed('học sinh')[1].embeds[0].data.title, /Câu 2\/2/);
+  assert.equal(d.edits.length, 3);
+  // Giải xong trước khi bảng gửi tới nơi: gửi xong thì khoá ngay.
+  const { post } = d.vtv;
+  let arrive;
+  d.vtv.post = () => new Promise((r) => { arrive = () => r('late'); });
+  const asking = say(d, 'a', 'hbvtv');
+  await new Promise(setImmediate);
+  await say(d, 'b', 'học sinh');
+  assert.equal(d.edits.length, 3);
+  arrive();
+  await asking;
+  d.vtv.post = post;
+  assert.equal(closed('học sinh')[0], 'late');
+});

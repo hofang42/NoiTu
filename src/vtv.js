@@ -55,8 +55,8 @@ export class VuaTiengViet {
   /** Từ đã ra gần đây của từng server. Bot khởi động lại thì tính lại từ đầu. */
   #recent = new Map();
 
-  constructor({ store, progress, dict, post, random = Math.random, now = Date.now, setTimer = setTimeout, clearTimer = clearTimeout }) {
-    Object.assign(this, { store, progress, dict, post, random, now, setTimer, clearTimer });
+  constructor({ store, progress, dict, post, edit, random = Math.random, now = Date.now, setTimer = setTimeout, clearTimer = clearTimeout }) {
+    Object.assign(this, { store, progress, dict, post, edit, random, now, setTimer, clearTimer });
   }
 
   active(channelId) { return this.#matches.has(channelId); }
@@ -81,6 +81,7 @@ export class VuaTiengViet {
     if (!match) return false;
     const { round } = match;
     const t = speak(this.store, match.guildId);
+    if (round) this.#close(match, round, round.answer);
     await this.#finish(match, t`🛑 Đã dừng.${round ? t` Đáp án là **${round.answer}**.` : ''}`, { word: round?.answer });
     return true;
   }
@@ -123,19 +124,34 @@ export class VuaTiengViet {
   async #ask(match) {
     const t = speak(this.store, match.guildId);
     const answer = this.#word(match);
-    const round = { answer, at: this.now(), hinted: false };
+    const round = { answer, at: this.now(), hinted: false, n: match.played + 1, mixed: scramble(answer, this.random).join(' / ') };
     match.round = round;
     match.played++;
-    const embed = new EmbedBuilder().setColor(0xe67e22)
-      .setTitle(t`👑 Vua Tiếng Việt${match.rounds > 1 ? t` · Câu ${match.played}/${match.rounds}` : ''}`)
-      .setDescription([
-        `# ${scramble(answer, this.random).join(' / ')}`,
-        t`Ghép các chữ trên thành **từ có 2 tiếng** rồi nhắn vào kênh. Giải càng nhanh càng nhiều xu, tối đa **${t.coins(VTV_COINS)}** ${COIN}.`,
-        t`Bạn có ${VTV_MS / 1000} giây.`,
-      ].join('\n'));
-    await this.post(match.channelId, { embeds: [embed], ...quiet });
+    round.messageId = await this.post(match.channelId, this.#board(match, round, t));
+    if (round.solved) this.#close(match, round, round.solved);
     if (!this.#is(match, round)) return; // có người giải xong ngay trong lúc gửi câu
     this.#later(match, () => this.#hint(match, round), VTV_HINT_MS);
+  }
+
+  /** Bảng câu đố. Có `solved` thì ngừng đếm giờ và hiện đáp án. */
+  #board(match, round, t) {
+    const embed = new EmbedBuilder().setColor(round.solved ? 0x4f545c : 0xe67e22)
+      .setTitle(t`👑 Vua Tiếng Việt${match.rounds > 1 ? t` · Câu ${round.n}/${match.rounds}` : ''}`)
+      .setDescription([
+        `# ${round.mixed}`,
+        ...(round.solved ? [t`Đáp án: **${round.solved}**`] : [
+          t`Ghép các chữ trên thành **từ có 2 tiếng** rồi nhắn vào kênh. Giải càng nhanh càng nhiều xu, tối đa **${t.coins(VTV_COINS)}** ${COIN}.`,
+          t`⏳ Hết giờ <t:${Math.ceil((round.at + VTV_MS) / 1000)}:R>.`,
+        ]),
+      ].join('\n'));
+    return { embeds: [embed], ...quiet };
+  }
+  /** Khoá bảng. Bảng còn đang gửi thì #ask khoá sau khi gửi xong. Không ai phải chờ việc này. */
+  #close(match, round, word) {
+    round.solved = word;
+    if (!round.messageId) return;
+    this.edit(match.channelId, round.messageId, this.#board(match, round, speak(this.store, match.guildId)))
+      .catch((e) => console.error('Không khoá được câu Vua Tiếng Việt:', e.message));
   }
 
   #hint(match, round) {
@@ -150,6 +166,7 @@ export class VuaTiengViet {
   async #expire(match, round) {
     if (!this.#is(match, round)) return;
     const t = speak(this.store, match.guildId);
+    this.#close(match, round, round.answer);
     const text = t`⏰ Hết giờ! Đáp án là **${round.answer}**.`;
     if (match.rounds > 1 && match.played < match.rounds) {
       this.#pause(match);
@@ -197,6 +214,7 @@ export class VuaTiengViet {
     const score = match.scores.get(id) ?? { right: 0, coins: 0 };
     match.scores.set(id, { right: score.right + 1, coins: score.coins + coins });
     const more = match.rounds > 1 && match.played < match.rounds;
+    this.#close(match, round, key(word));
     if (more) this.#pause(match);
     else this.#drop(match);
     await message.reply({
