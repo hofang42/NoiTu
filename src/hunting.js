@@ -2,10 +2,9 @@ import { COIN } from './economy.js';
 import { byCode, speak } from './lang.js';
 import {
   BATTLE_MS, BEASTS, BOX_CHANCE, BOX_DAILY, ESSENCE, FIRST_BONUS, GEMS, HUNT_MS, HUNT_ODDS, KIND_NAMES, PET_LEVEL_MAX, PET_XP,
-  TIERS, TRAP_MAX, ZOO_POINTS, draw, levelOf, petNeed, pick, trapCost, trapHours, trapRate, withLuck,
+  TIERS, ZOO_POINTS, draw, levelOf, petNeed, pick, withLuck,
 } from './loot.js';
 
-const HOUR = 3600_000;
 export const TEAM_SIZE = 3;
 const MAX_ROUNDS = 20;
 const BEAST = new Map(BEASTS.map((b) => [b.key, b]));
@@ -48,7 +47,7 @@ export function fight(ours, theirs, random = Math.random) {
   return { won: down[0] === down[1] ? (left[0] === left[1] ? null : left[0] > left[1]) : down[1], rounds, left };
 }
 
-/** Săn thú: hộp quà và ngọc, tinh hoa và bẫy, đội hình và đấu thú. */
+/** Săn thú: hộp quà và ngọc, tinh hoa, đội hình và đấu thú. */
 export class Hunting {
   constructor({ progress, random = Math.random, now = Date.now }) {
     Object.assign(this, { progress, store: progress.store, random, now });
@@ -62,7 +61,8 @@ export class Hunting {
     return { count, bonus };
   }
 
-  #list(g, u, beasts) {
+  /** Cất một loạt thú, trả về dòng liệt kê kèm thưởng loài mới. */
+  haul(g, u, beasts) {
     const t = speak(this.store, g, u);
     const caught = new Map();
     let bonus = 0;
@@ -86,8 +86,8 @@ export class Hunting {
       const luck = gems.reduce((n, x) => n + x.luck, 0);
       const beasts = Array.from({ length: 1 + gems.reduce((n, x) => n + x.animals, 0) },
         () => draw(BEASTS, withLuck(HUNT_ODDS, luck), this.random));
-      const lines = [t`🏹 Bạn bắt được ${this.#list(g, u, beasts)}`];
-      const ups = this.#trainTeam(g, u, beasts.reduce((n, b) => n + PET_XP[b.tier], 0));
+      const lines = [t`🏹 Bạn bắt được ${this.haul(g, u, beasts)}`];
+      const ups = this.trainTeam(g, u, beasts.reduce((n, b) => n + PET_XP[b.tier], 0));
       if (ups) lines.push(ups);
       // Lần săn đầu trong ngày luôn có hộp, tối đa BOX_DAILY hộp mỗi ngày.
       const boxes = p.today(g, u, 'hop', this.now());
@@ -133,47 +133,6 @@ export class Hunting {
   sell(g, u) { return this.#spare(g, u, (b) => b.price, (n) => this.store.addCoins(g, u, n)); }
   sacrifice(g, u) { return this.#spare(g, u, (b) => ESSENCE[b.tier], (n) => this.progress.addStat(g, u, 'tinhhoa', n)); }
 
-  // --- Bẫy: đặt rồi đi chơi, quay lại thu thú
-  trapLevel(g, u) { return Math.max(1, this.progress.stat(g, u, 'bay')); }
-  /** Số thú trong bẫy, tính cả phần lẻ. */
-  #caught(level, start) { return Math.min(trapHours(level) * HOUR, this.now() - start) * trapRate(level) / HOUR; }
-  trap(g, u) {
-    const t = speak(this.store, g, u);
-    const p = this.progress;
-    const level = this.trapLevel(g, u);
-    const start = p.stat(g, u, 'baydat');
-    const now = this.now();
-    if (!start) {
-      p.setStat(g, u, 'baydat', now);
-      return t`🪤 Đã đặt bẫy cấp ${level}: khoảng ${trapRate(level)} con mỗi giờ, đầy sau ${trapHours(level)} giờ. Gõ \`hbtrap\` lúc quay lại để thu.`;
-    }
-    const n = Math.floor(this.#caught(level, start));
-    if (!n) return t`🪤 Bẫy chưa có con nào, quay lại <t:${Math.ceil((start + HOUR / trapRate(level)) / 1000)}:R> nhé.`;
-    return p.tx(() => {
-      // Bẫy chưa đầy thì giữ lại phần lẻ cho lần thu sau.
-      const full = n >= trapHours(level) * trapRate(level);
-      p.setStat(g, u, 'baydat', full ? now : start + Math.floor(n * HOUR / trapRate(level)));
-      const beasts = Array.from({ length: n }, () => draw(BEASTS, HUNT_ODDS, this.random));
-      return t`🪤 Thu bẫy được ${n} con: ${this.#list(g, u, beasts)}\nBẫy đã được đặt lại, đầy sau ${trapHours(level)} giờ.`;
-    });
-  }
-  upgradeTrap(g, u) {
-    const t = speak(this.store, g, u);
-    const p = this.progress;
-    const level = this.trapLevel(g, u);
-    if (level >= TRAP_MAX) return t('Bẫy đã ở cấp cao nhất.');
-    const have = p.stat(g, u, 'tinhhoa');
-    if (have < trapCost(level)) return t`Nâng bẫy lên cấp ${level + 1} cần **${t.coins(trapCost(level))}** tinh hoa, bạn có ${t.coins(have)}. Gõ \`hbsac\` để đổi thú trùng lấy tinh hoa.`;
-    p.tx(() => {
-      p.addStat(g, u, 'tinhhoa', -trapCost(level));
-      p.setStat(g, u, 'bay', level + 1);
-      // Giữ nguyên số thú đã sập bẫy, tốc độ mới chỉ tính từ lúc nâng.
-      const start = p.stat(g, u, 'baydat');
-      if (start) p.setStat(g, u, 'baydat', Math.floor(this.now() - this.#caught(level, start) * HOUR / trapRate(level + 1)));
-    });
-    return t`🪤 Bẫy lên **cấp ${level + 1}**: ${trapRate(level + 1)} con mỗi giờ, tối đa ${trapHours(level + 1)} giờ.`;
-  }
-
   // --- Đội hình
   petLevel(g, u, beast) { return levelOf(this.progress.stat(g, u, `pet:${beast.key}`), petNeed, PET_LEVEL_MAX); }
   team(g, u) {
@@ -199,7 +158,7 @@ export class Hunting {
     return team.map((p, i) => t`${i + 1}. ${p.beast.icon} **${t(p.beast.name)}** cấp ${p.level} · ${t(KIND_NAMES[p.beast.kind])} · ❤️ ${p.hp} · ⚔️ ${p.attack}`).join('\n');
   }
   /** Chia kinh nghiệm cho cả đội, trả về dòng báo lên cấp nếu có. */
-  #trainTeam(g, u, xp) {
+  trainTeam(g, u, xp) {
     const t = speak(this.store, g, u);
     const ups = [];
     for (const { beast, level } of this.team(g, u)) {
@@ -243,7 +202,7 @@ export class Hunting {
           p.bump(g, u, 'dau', this.now());
         }
       }
-      const ups = this.#trainTeam(g, u, won ? 40 : 15);
+      const ups = this.trainTeam(g, u, won ? 40 : 15);
       if (ups) lines.push(ups);
       return { text: lines.join('\n') };
     });

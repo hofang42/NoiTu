@@ -6,6 +6,7 @@ import { Dictionary } from '../src/dictionary.js';
 import { Game } from '../src/game.js';
 import { handleChat, handleGames } from '../src/bot.js';
 import { Fishing } from '../src/fishing.js';
+import { AutoHunt } from '../src/auto.js';
 import { Hunting } from '../src/hunting.js';
 import { Progress } from '../src/progress.js';
 import { VuaTiengViet } from '../src/vtv.js';
@@ -37,6 +38,7 @@ export function setup() {
   const opened = [];
   const table = () => { const opened = []; return { open: async (c) => !opened.includes(c) && !!opened.push(c) }; };
   io.hunting = new Hunting(io);
+  io.auto = new AutoHunt(io);
   return { ...io, dice, fishing: new Fishing(io), clock, posts, edits, timers, opened, game: new Game({ store, dict }), vtv: new VuaTiengViet(io), wild: new Wild(io), trivia: new Trivia(io), wordle: new Wordle(io),
     race: new Race(io), auction: new Auction(io), balloon: new Balloon(io),
     werewolf: new Werewolf(io), baucua: { open: async (c) => !opened.includes(c) && !!opened.push(c) }, taixiu: table() };

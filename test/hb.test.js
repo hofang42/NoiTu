@@ -287,35 +287,6 @@ test('săn thú: tối đa 3 hộp mỗi ngày', () => {
   for (let i = 0; i < 10; i++) { d.hunting.hunt('g', 'a'); d.clock.t += 30_000; }
   assert.equal(d.progress.stat('g', 'a', 'box'), 3);
 });
-test('bẫy: thu theo giờ, đầy thì dừng, nâng bằng tinh hoa', () => {
-  const d = setup();
-  const { hunting: h, clock } = d;
-  assert.match(h.trap('g', 'a'), /Đã đặt bẫy/);
-  assert.match(h.trap('g', 'a'), /chưa có con nào/);
-  clock.t += 2 * 3600_000;
-  assert.match(h.trap('g', 'a'), /được 6 con/);
-  clock.t += 100 * 3600_000;
-  assert.match(h.trap('g', 'a'), /được 12 con/);
-  assert.match(h.upgradeTrap('g', 'a'), /cần \*\*40\*\*/);
-  d.progress.addStat('g', 'a', 'tinhhoa', 45);
-  assert.match(h.upgradeTrap('g', 'a'), /cấp 2/);
-  assert.equal(d.progress.stat('g', 'a', 'tinhhoa'), 5);
-});
-test('bẫy: thu sớm giữ phần lẻ, nâng cấp không tính lùi', () => {
-  const d = setup();
-  const { hunting: h, clock } = d;
-  const minutes = (n) => { clock.t += n * 60_000; };
-  h.trap('g', 'a');
-  minutes(39);
-  assert.match(h.trap('g', 'a'), /được 1 con/);
-  minutes(1);
-  assert.match(h.trap('g', 'a'), /được 1 con/); // đủ 40 phút là 2 con
-  minutes(12 * 60);
-  d.progress.addStat('g', 'a', 'tinhhoa', 1000);
-  h.upgradeTrap('g', 'a');
-  h.upgradeTrap('g', 'a');
-  assert.match(h.trap('g', 'a'), /được 12 con/);
-});
 test('đội hình và đấu thú', async () => {
   const d = setup();
   for (const id of ['ga', 'vit', 'tho', 'ho']) d.progress.addItem('g', 'a', `thu:${id}`);

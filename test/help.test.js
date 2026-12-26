@@ -50,6 +50,10 @@ test('nút dưới kết quả chạy lệnh cho người bấm, tin báo chờ 
   assert.deepEqual(ids((await say(d, 'a', 'hbfish')).last), ['run:cau', 'run:ban', 'run:tui']);
   assert.match((await press(d, 'a', 'run:tui')).said.content, /Túi cá/);
   assert.match((await press(d, 'a', 'run:ban')).said.content, /Đã bán/);
+  // Tin của nút phải cho biết ai bấm, tin gõ lệnh thì đã trả lời thẳng người gõ.
+  for (const name of ['tui', 'ban', 'thu', 'mo', 'nv']) assert.match((await press(d, 'z', `run:${name}`)).said.content, /^<@z> · \S/);
+  assert.doesNotMatch((await say(d, 'a', 'hbinv')).replies[0], /<@a>/);
+  assert.doesNotMatch((await press(d, 'b', 'run:san')).whisper.content, /<@b>/);
   assert.deepEqual(await press(d, 'a', 'run:cho'), {});
   assert.deepEqual(await press(d, 'a', 'run:constructor'), {});
 });
@@ -63,4 +67,16 @@ test('lỗi thì báo cho người dùng', async () => {
   await apologize(i, d.store);
   await apologize({ ...i, replied: true }, d.store);
   assert.deepEqual(sent.map(([k, m]) => [k, m.flags]), [['reply', MessageFlags.Ephemeral], ['followUp', MessageFlags.Ephemeral]]);
+});
+test('cá lớn: tin luôn ghi tên người câu, kể cả sau khi sửa', async () => {
+  for (const pressed of [false, true]) {
+    const d = setup();
+    d.dice.value = 0.05; // dưới BIG_CHANCE nên luôn có cá lớn
+    const first = pressed ? (await press(d, 'a', 'run:cau')).said : (await say(d, 'a', 'hbfish')).last;
+    assert.equal(first.content.split('<@a>').length, 2);
+    assert.match(first.content, /^<@a> · [^]*Cá lớn cắn câu/);
+    const water = [...first.content.split('\n').at(-1).slice(2).split(' ')];
+    const wrong = ids(first)[water.indexOf('🐟') ? 0 : 1];
+    assert.match((await press(d, 'a', wrong)).update.content, /^<@a> · [^]*Kéo trượt/);
+  }
 });

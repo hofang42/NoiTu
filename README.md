@@ -54,7 +54,8 @@ Gõ `hbhelp`, `/help` hoặc nhắc tên bot để xem lệnh ngay trong Discord
 | `hbinv`, `hbsell`, `hbdex`, `hbrecord` | Túi cá, bán cá, sổ cá và cá nặng nhất server |
 | `hbhunt`, `hbopen`, `hbzoo` | Đi săn, mở hộp quà lấy ngọc, xem bộ sưu tập |
 | `hbteam chicken duck rabbit`, `hbbattle`, `hbbattle @bạn` | Chọn đội 3 con, đấu nhận xu theo chuỗi thắng, đấu giao hữu |
-| `hbsell zoo`, `hbsac`, `hbtrap`, `hbtrap up` | Bán thú trùng, đổi thú trùng lấy tinh hoa, đặt và thu bẫy, nâng bẫy |
+| `hbsell zoo`, `hbsac` | Bán thú trùng, đổi thú trùng lấy tinh hoa |
+| `hbauto`, `hbauto 2h`, `hbauto up speed`, `hbauto notify off` | Robot săn thú: trả xu, chọn số giờ rồi robot tự đi săn, bot nhắc khi về. Nâng tốc độ, thời gian, giá và kinh nghiệm bằng tinh hoa. Thay cho bẫy (`hbtrap`), cấp bẫy cũ được giữ lại |
 | `hbzoo on`, `hbzoo off` | Bật hoặc tắt thú tự xuất hiện trong kênh. Cần quyền Quản lý kênh |
 | `hblang en`, `hblang me en` | Đổi ngôn ngữ của server (cần quyền Quản lý server) hoặc chỉ cho mình bạn. Có `vi` và `en`, `hblang me auto` để theo server |
 | `hbbc`, `hbtx` | Mở bầu cua, mở tài xỉu |

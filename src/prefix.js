@@ -48,7 +48,7 @@ const ALIASES = {
   kyluc: ['kyluc', 'record'],
   mo: ['mo', 'open', 'box'],
   hien: ['hien', 'sac', 'sacrifice'],
-  bay: ['bay', 'trap'],
+  bay: ['auto', 'autohunt', 'huntbot', 'robot', 'bay', 'trap'],
   doi: ['doi', 'team'],
   dau: ['dau', 'battle'],
   lang: ['lang', 'ngonngu', 'language'],
@@ -72,7 +72,7 @@ export function parseCommand(text) {
 
 /** Tên tiếng Anh dùng để gợi ý khi gõ sai. */
 const SUGGEST = ['help', 'daily', 'quest', 'cash', 'top', 'give', 'wordle', 'trivia', 'vtv', 'bc', 'tx', 'race', 'auction', 'balloon', 'werewolf', 'fish', 'inv', 'sell', 'rod', 'go', 'shop', 'buy',
-  'bait', 'dex', 'record', 'hunt', 'zoo', 'open', 'team', 'battle', 'trap', 'sac', 'lang'];
+  'bait', 'dex', 'record', 'hunt', 'zoo', 'open', 'team', 'battle', 'auto', 'sac', 'lang'];
 function distance(a, b) {
   let row = Array.from({ length: b.length + 1 }, (_, i) => i);
   for (let i = 1; i <= a.length; i++) {
@@ -380,11 +380,13 @@ const handlers = {
   },
   hien({ hunting, guildId, userId, reply, t }) {
     const r = hunting.sacrifice(guildId, userId);
-    return reply(r.sold ? t`✨ Đã hiến ${r.sold} con thú trùng, nhận **${t.coins(r.gain)}** tinh hoa. Bạn đang có ${t.coins(r.essence)}, dùng để \`hbtrap up\`.`
+    return reply(r.sold ? t`✨ Đã hiến ${r.sold} con thú trùng, nhận **${t.coins(r.gain)}** tinh hoa. Bạn đang có ${t.coins(r.essence)}, dùng để \`hbauto up\`.`
       : t`Bạn không có con thú nào bị trùng. Đang có ${t.coins(r.essence)} tinh hoa.`);
   },
-  bay: ({ hunting, guildId, userId, args, reply, t }) =>
-    reply(['nang', 'up', 'upgrade'].includes(args[0]) ? hunting.upgradeTrap(guildId, userId) : hunting.trap(guildId, userId)),
+  bay({ auto, guildId, channelId, userId, args, reply, update = reply }) {
+    const { text, components } = auto.run(guildId, userId, channelId, args);
+    return update({ content: text, components });
+  },
   doi({ hunting, guildId, userId, args, reply, t }) {
     const problem = args.length ? hunting.setTeam(guildId, userId, args) : null;
     if (problem) return reply(problem);
@@ -440,11 +442,18 @@ export const OOPS = (t) => t('😵 Bot vừa gặp lỗi. Bạn thử lại sau 
 
 /** Nút chạy lệnh cho người bấm. Tin báo chờ chỉ người bấm thấy, để kênh đỡ rối. */
 export async function handleAction(interaction, deps) {
-  const name = interaction.customId.slice(RUN_PREFIX.length);
-  if (!Object.hasOwn(ACTIONS, name)) return;
+  const [name, owner, args] = interaction.customId.slice(RUN_PREFIX.length).split(':');
+  if (!Object.hasOwn(ACTIONS, name) && name !== 'bay') return;
+  // Tin của nút trả lời vào tin cũ của bot, nên phải ghi rõ ai bấm.
+  const who = `<@${interaction.user.id}>`;
+  const signed = (msg) => (msg.content.startsWith(who) ? msg : { ...msg, content: `${who} · ${msg.content}` });
   const send = (flags) => async (content, components) => {
-    await interaction.reply({ ...payloadOf(content, components), ...(flags ? { flags } : {}), allowedMentions: { parse: [] } });
+    const msg = payloadOf(content, components);
+    await interaction.reply({ ...(flags ? msg : signed(msg)), ...(flags ? { flags } : {}), allowedMentions: { parse: [] } });
     return { edit: (msg) => interaction.editReply(msg) };
   };
-  await run(name, [], deps, { reply: send(), whisper: send(MessageFlags.Ephemeral), guildId: interaction.guildId, channelId: interaction.channelId, userId: interaction.user.id });
+  // Nút có chủ (robot săn): chủ bấm thì đổi ngay tin đó, người khác bấm thì mở bảng của họ chứ không tiêu xu của họ.
+  const mine = owner === interaction.user.id;
+  const update = mine ? (msg) => interaction.update({ ...signed(msg), allowedMentions: { parse: [] } }) : undefined;
+  await run(name, mine && args ? args.split(' ') : [], deps, { update, reply: send(), whisper: send(MessageFlags.Ephemeral), guildId: interaction.guildId, channelId: interaction.channelId, userId: interaction.user.id });
 }

@@ -43,13 +43,13 @@ const groups = (t) => [
     t('`hbbait worm` móc mồi · `hbbait none` tháo mồi'),
     t('`hbdex` sổ cá · `hbrecord` cá nặng nhất server'),
   ] },
-  { id: 'hunt', icon: '🏹', name: t('Săn thú'), about: t('Săn, sưu tập, lập đội đấu thú, đặt bẫy'), lines: [
+  { id: 'hunt', icon: '🏹', name: t('Săn thú'), about: t('Săn, sưu tập, lập đội đấu thú, robot săn hộ'), lines: [
     t('`hbhunt` đi săn'),
     t('`hbzoo` bộ sưu tập · `hbtop zoo` xếp hạng'),
     t('`hbopen` mở hộp quà lấy ngọc'),
     t('`hbteam chicken duck rabbit` chọn đội 3 con'),
     t('`hbbattle` đấu xếp hạng · `hbbattle @bạn` giao hữu'),
-    t('`hbtrap` đặt và thu bẫy · `hbtrap up` nâng bẫy'),
+    t('`hbauto` robot tự đi săn khi bạn bận · `hbauto 2h`'),
     t('`hbsell zoo` bán thú trùng · `hbsac` đổi lấy tinh hoa'),
   ] },
   { id: 'settings', icon: '⚙️', name: t('Cài đặt'), about: t('Ngôn ngữ, thú hoang trong kênh'), lines: [

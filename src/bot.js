@@ -21,6 +21,7 @@ import { giftLine } from './gift.js';
 import { HELP_PREFIX, handleHelp, helpMessage } from './help.js';
 import { OOPS, RUN_PREFIX, handleAction, handlePrefix } from './prefix.js';
 import { FISH_PREFIX, Fishing } from './fishing.js';
+import { AutoHunt } from './auto.js';
 import { Hunting } from './hunting.js';
 import { Progress } from './progress.js';
 import { TRIVIA_PREFIX, Trivia } from './trivia.js';
@@ -531,6 +532,7 @@ export function createBot(deps) {
   const hunting = new Hunting({ progress });
   const all = {
     ...deps, countdown, baucua, taixiu, race, progress, hunting,
+    auto: new AutoHunt({ progress, hunting, post }),
     auction: new Auction({ store, progress, pot, post, edit, sleep, track }),
     balloon: new Balloon({ store, progress, pot, post, edit }),
     fishing: new Fishing({ progress }),
@@ -566,6 +568,7 @@ export function createBot(deps) {
     baucua.resume(); // ván cược còn dở lúc bot tắt
     taixiu.resume();
     race.resume();
+    all.auto.resume(); // nhắc các robot đã về lúc bot tắt
   });
   client.on(Events.MessageCreate, (m) => handleChat(m, all, reactions).catch((e) => console.error('Lỗi xử lý tin nhắn:', e)));
   client.on(Events.MessageReactionAdd, (reaction, user) => {

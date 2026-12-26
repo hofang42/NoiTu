@@ -117,7 +117,7 @@ test('tiếng Anh: mọi lệnh hb, đủ món vẫn dưới 2000 ký tự', asy
   };
   for (const c of ['help', 'quest', 'daily', 'daily', 'cash', 'top', 'top zoo', 'give', 'give <@9> 5k', 'inv', 'sell', 'sell x', 'zoo', 'rod', 'rod up', 'go', 'go x', 'go deep',
     'shop', 'buy x', 'buy worm 3', 'buy magic', 'buy worm 0', 'bait', 'bait worm', 'bait none', 'bait shrimp', 'dex', 'record', 'team', 'battle', 'battle x', 'open', 'open',
-    'trap', 'trap', 'trap up', 'sac', 'sell zoo', 'lang', 'zoo on', 'nope', 'scramble 99', 'scramble stop', 'werewolf stop']) await run(`hb ${c}`);
+    'auto up', 'auto up speed', 'auto x', 'auto 1m', 'auto notify', 'auto notify off', 'auto notify on', 'auto 99h', 'auto', 'auto 1h', 'sac', 'sell zoo', 'lang', 'zoo on', 'nope', 'scramble 99', 'scramble stop', 'werewolf stop']) await run(`hb ${c}`);
   for (const f of [...FISH, ...BEASTS]) for (let i = 0; i < 3; i++) { d.progress.addItem('g', '12', f.id); d.progress.addStat('g', '12', `so:${f.id}`, 1); d.progress.weigh('g', '12', f.id, 5_000); }
   for (const c of CHARMS) d.progress.addStat('g', '12', `bua:${c.id}`, 3);
   d.progress.addStat('g', '12', 'cauxp', 100_000);
@@ -129,7 +129,7 @@ test('tiếng Anh: mọi lệnh hb, đủ món vẫn dưới 2000 ký tự', asy
   d.dice.next = () => (seed = seed * 16807 % 2147483647) / 2147483647;
   for (let i = 0; i < 60; i++) for (const c of ['fish', 'hunt', 'battle']) await run(`hb ${c}`);
   for (const p of PLACES) assert.match((await run(`hbgo ${p.en}`)).replies[0], /arrived/);
-  for (const c of ['inv', 'zoo', 'dex', 'record', 'rod', 'shop', 'sell', 'sac', 'trap', 'trap up', 'quest', 'top zoo', 'open', 'fish', 'sell zoo', 'battle <@12>', 'battle <@13>']) await run(`hb ${c}`, { mentions: ['13'] });
+  for (const c of ['inv', 'zoo', 'dex', 'record', 'rod', 'shop', 'sell', 'sac', 'auto up speed', 'auto up time', 'auto', 'quest', 'top zoo', 'open', 'fish', 'sell zoo', 'battle <@12>', 'battle <@13>']) await run(`hb ${c}`, { mentions: ['13'] });
   assert.match((await run('hbbuy worm 1,000')).replies[0], /Bought 1000×/);
   english(...d.posts);
 });

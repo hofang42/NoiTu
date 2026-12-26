@@ -90,11 +90,20 @@ export const GEMS = [
 export const BOX_CHANCE = 0.05;
 export const BOX_DAILY = 3;
 
-export const TRAP_MAX = 10;
+/** Bẫy của bản cũ, chỉ còn dùng để trả thú cho người chưa thu. */
 export const trapRate = (level) => 2 + level;
 export const trapHours = (level) => Math.min(12, 3 + level);
-/** Tinh hoa cần để nâng bẫy từ `level` lên cấp kế. */
-export const trapCost = (level) => 40 * level * level;
+/**
+ * Robot săn thú theo cấp của từng chỉ số. Một con bán trung bình được khoảng 128 xu, nên giá luôn dưới mức đó.
+ * Tốc độ cao nhất 26 con mỗi giờ, thấp hơn nhiều so với tự săn (120 lần mỗi giờ).
+ */
+export const autoRate = (level) => 6 + 2 * level;
+export const autoHours = (level) => 3 + level;
+export const autoPrice = (level) => 42 - 2 * level;
+export const autoXp = (level) => 20 * level;
+export const AUTO_MIN_MINUTES = 15;
+/** Tinh hoa cần để nâng một chỉ số từ `level` lên cấp kế. */
+export const upgradeCost = (level) => 40 * level * level;
 
 export const PET_LEVEL_MAX = 50;
 export const petNeed = (level) => 50 * level;

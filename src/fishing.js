@@ -115,6 +115,7 @@ export class Fishing {
   // --- Cá lớn: bóng cá đổi chỗ, bấm đúng ô để kéo
   #bite(g, u, place, lines) {
     const id = crypto.randomUUID().slice(0, 8);
+    lines[0] = `<@${u}> · ${lines[0]}`; // chỉ người này kéo được, và tin còn được sửa nhiều lần
     const big = {
       g, u, place, pulls: 0, spot: Math.floor(this.random() * SPOTS), lines,
       fish: draw(place.fish.filter((f) => f.tier >= 2), withLuck(FISH_ODDS, 0.3).map((w, i) => (i < 2 ? 0 : w)), this.random),
