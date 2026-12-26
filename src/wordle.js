@@ -6,6 +6,7 @@ import {
 import { card } from './card.js';
 import { COIN, vnDay } from './economy.js';
 import { speak } from './lang.js';
+import { parse } from './text.js';
 
 export const WORDLE_PREFIX = 'wd:';
 export const TRIES = 6;
@@ -21,6 +22,8 @@ export const ROOM_HELP_COINS = 100;
 export const ROOM_DAILY = 10;
 /** Một người muốn đoán hai lượt liền thì phải chờ, để người khác kịp đoán. */
 export const ROOM_WAIT_MS = 15_000;
+/** Discord chỉ cho 3 giây để trả lời ô nhập, nên tra mạng lâu hơn mức này thì thôi. */
+const LOOKUP_MS = 1_800;
 const DAY = 24 * 3600_000;
 const HIT = '🟩';
 const NEAR = '🟨';
@@ -95,10 +98,25 @@ export class Wordle {
     return { ...game, won, over: won || game.guesses.length >= TRIES };
   }
 
-  #isWord(lang, word) {
-    if (lang === 'en') return this.dict.has('en', word) || this.answers.en.includes(word);
+  #isWord(guildId, lang, word) {
     this.#guessable ??= new Set([...this.dict.langs.vi.keys, ...this.answers.vi].map(plain));
-    return this.#guessable.has(word);
+    const built = lang === 'en' ? this.dict.has('en', word) || this.answers.en.includes(word) : this.#guessable.has(word);
+    // Từ server tự thêm bằng /noitu add và từ đã tra được trên mạng cũng tính, giống nối từ.
+    return built || this.store.extraWords(guildId, lang).some((w) => plain(w) === word);
+  }
+
+  /**
+   * Từ lạ thì tra mạng trước khi chấm; tra được thì từ đó được lưu lại và lượt đoán sẽ nhận.
+   * Tiếng Việt phải gõ đủ dấu và khoảng trắng mới tra được. Trả về false nếu chưa kết luận được.
+   */
+  async #lookUp(guildId, lang, text, length) {
+    const word = parse(lang, text);
+    if (!word || plain(word).length !== length || this.#isWord(guildId, lang, plain(word))) return true;
+    let timer;
+    const late = new Promise((r) => { timer = setTimeout(r, LOOKUP_MS, null); });
+    const found = await Promise.race([this.dict.check(guildId, lang, word).catch(() => null), late]);
+    clearTimeout(timer);
+    return found !== null;
   }
 
   /** { game, coins?, streak? } nếu nhận lượt đoán, hoặc { game, error }. */
@@ -109,7 +127,7 @@ export class Wordle {
     if (game.over) return { game, error: 'over' };
     if (word.length !== length) return { game, error: 'length' };
     if (game.guesses.includes(word)) return { game, error: 'again' };
-    if (!this.#isWord(game.lang, word)) return { game, error: 'unknown' };
+    if (!this.#isWord(guildId, game.lang, word)) return { game, error: 'unknown' };
     return this.progress.tx(() => {
       this.store.db.prepare('INSERT OR REPLACE INTO wordle VALUES (?, ?, ?, ?, ?, ?)')
         .run(guildId, userId, game.day, game.lang, game.answer, [...game.guesses, word].join(' '));
@@ -231,7 +249,7 @@ export class Wordle {
     const last = room.guesses.at(-1);
     if (word.length !== answer.length) return { room, error: 'length' };
     if (room.guesses.some((g) => g.word === word)) return { room, error: 'again' };
-    if (!this.#isWord(room.lang, word)) return { room, error: 'unknown' };
+    if (!this.#isWord(room.guild_id, room.lang, word)) return { room, error: 'unknown' };
     if (last?.user === userId && this.now() < last.at + ROOM_WAIT_MS) return { room, error: 'wait', until: last.at + ROOM_WAIT_MS };
     room.guesses.push({ user: userId, word, at: this.now() });
     const won = word === answer;
@@ -276,6 +294,7 @@ export class Wordle {
       length: () => t`⚠️ ${typed} không đủ hoặc thừa chữ, cần đúng ${length} chữ cái.`,
       again: () => t`⚠️ ${typed} đã được đoán rồi.`,
       unknown: () => t`⚠️ ${typed} không có trong từ điển. Lượt này không tính.`,
+      unsure: () => t`⚠️ Chưa tra được ${typed} vì mạng chậm, bạn đoán lại sau vài giây nhé. Lượt này không tính.`,
     }[error]?.();
   }
 
@@ -290,7 +309,10 @@ export class Wordle {
       return interaction.showModal(this.#modal(`rword:${id}`, plain(room.answer).length, t('🟩 Cả kênh đoán từ'), t));
     }
     const text = interaction.fields.getTextInputValue('word');
+    const before = this.room(channelId);
+    const sure = before?.id !== id || await this.#lookUp(guildId, before.lang, text, plain(before.answer).length);
     const r = this.guessRoom(channelId, id, user.id, text);
+    if (r.error === 'unknown' && !sure) r.error = 'unsure';
     if (r.error) return whisper(this.#refusal(r, text, r.room ? plain(r.room.answer).length : 0, t));
     return renew(interaction, this.roomView(r.room, all, r));
   }
@@ -315,7 +337,10 @@ export class Wordle {
       return game.over ? mine(this.view(guildId, user.id, t)) : interaction.showModal(this.#modal(`word:${day}`, plain(game.answer).length, t('🟩 Từ của ngày'), t));
     }
     const text = interaction.fields.getTextInputValue('word');
+    const sure = game.over || await this.#lookUp(guildId, game.lang, text, plain(game.answer).length);
+    if (this.today(guildId, user.id, t.lang).day !== day) return mine(this.view(guildId, user.id, t, t('Đã sang ngày mới, đây là từ mới.'))); // sang ngày trong lúc tra
     const r = this.guess(guildId, user.id, t.lang, text);
+    if (r.error === 'unknown' && !sure) r.error = 'unsure';
     const note = this.#refusal(r, text, plain(r.game.answer).length, t);
     const paid = r.coins ? t`+${t.coins(r.coins)} ${COIN}${r.streak > 1 ? t`, chuỗi ${r.streak} ngày` : ''}.` : '';
     await mine(this.view(guildId, user.id, t, note ?? paid, r.game));

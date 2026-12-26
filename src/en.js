@@ -588,5 +588,6 @@ export const EN = {
   '`hbballoon 500` thổi bóng bay, từ 2 người, ai làm nổ thì thua': '`hbballoon 500` 2+ players, whoever pops the balloon loses',
   '`hbrace` đua vịt, cược con về nhất': '`hbrace` duck race, bet on the winner',
   '-# Xu chỉ để chơi trong bot, không đổi ra tiền thật.': '-# Coins are only for playing here and have no real-money value.',
+  '⚠️ Chưa tra được {0} vì mạng chậm, bạn đoán lại sau vài giây nhé. Lượt này không tính.': '⚠️ Could not look up {0} because the connection is slow. Try again in a few seconds. No try was used.',
   'Không bỏ phiếu cho người này được.': 'You cannot vote for this player.',
 };

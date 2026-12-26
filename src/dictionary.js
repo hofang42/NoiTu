@@ -22,9 +22,12 @@ function indexByHead(lang, keys) {
   return index;
 }
 
+const readLines = (name) => readFileSync(new URL(`../data/${name}`, import.meta.url), 'utf8').split(/\r?\n/).filter(Boolean);
+
 export function loadWords() {
-  const lines = readFileSync(new URL('../data/vi.txt', import.meta.url), 'utf8').split(/\r?\n/).filter(Boolean);
-  const all = lines.map((l) => l.replace('*', ''));
+  const lines = readLines('vi.txt');
+  // Phần bổ sung chỉ để chấm từ người chơi gõ. Từ mở đầu và câu đố vẫn lấy từ các từ thông dụng của vi.txt.
+  const all = [...lines.map((l) => l.replace('*', '')), ...readLines('vi-extra.txt')];
   const index = indexByHead('vi', new Set(all.map(key)));
   const common = lines.filter((l) => l.endsWith('*')).map((l) => l.slice(0, -1));
   // Câu đố xáo chữ không cần nối tiếp được, nên dùng được mọi từ thông dụng.

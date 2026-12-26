@@ -222,3 +222,45 @@ test('bảng đoán: tin kiểu cũ thì đăng bảng mới thay vì sửa', as
   await submit(`wd:guess:2026-12-24`, true);
   assert.deepEqual(sent, [['reply', 0], ['reply', 64], ['update']]);
 });
+test('từ điển: từ thông dụng từng thiếu nay đã có, không lẫn tên riêng', () => {
+  const words = loadWords();
+  const dict = new Dictionary({ words, store: {}, online: async () => false });
+  for (const w of ['tuôn trào', 'dâng trào', 'phun trào', 'sân trường', 'tầng thượng', 'bằng lái', 'lớp trưởng', 'thú cưng']) assert.ok(dict.has('vi', w), w);
+  for (const w of ['đồng nai', 'hà giang', 'lạng sơn', 'xác xuất']) assert.ok(!dict.has('vi', w), w);
+  const read = (f) => readFileSync(`data/${f}`, 'utf8').split(/\r?\n/).filter(Boolean).map((w) => w.replace('*', ''));
+  const extra = read('vi-extra.txt');
+  const base = new Set(read('vi.txt'));
+  assert.ok(extra.length > 7000);
+  assert.equal(new Set(extra).size, extra.length);
+  for (const w of extra) { assert.match(w, /^\p{Ll}+ \p{Ll}+$/u); assert.ok(!base.has(w), w); }
+  const known = new Set(extra);
+  for (const w of [...words.vi.starts, ...words.vi.puzzles]) assert.ok(!known.has(w), w);
+});
+test('đoán từ: nhận từ server tự thêm, từ tra được trên mạng; mạng chậm thì nói rõ', async () => {
+  const d = setup();
+  const { id } = d.wordle.openRoom('c', 'g', 'a');
+  const send = (w, user) => act(d, 'modal', `wd:rword:${id}`, w, user);
+  const asked = [];
+  let answer = false;
+  d.dict.online = async (lang, word) => { asked.push(word); return answer; };
+  assert.match((await send('tuôn sao')).text, /không có trong từ điển/);
+  assert.deepEqual(asked, ['tuôn sao']);
+  for (const w of ['tuonsao', 'tuôn', 'aa bb']) await send(w); // thiếu dấu cách hoặc sai số chữ thì không tra
+  assert.equal(asked.length, 1);
+  answer = null;
+  assert.match((await send('tuôn sáo')).text, /Chưa tra được/);
+  answer = true;
+  assert.match((await send('tuôn sáo')).text, /Còn|còn \*\*7/);
+  assert.equal(d.wordle.room('c').guesses.length, 1);
+  d.store.addCustom('g', 'vi', 'gió lung');
+  answer = false;
+  await send('giolung', 'b');
+  assert.equal(d.wordle.room('c').guesses.length, 2);
+  // Từ của ngày cũng vậy, và server khác không dùng chung từ tự thêm.
+  assert.equal(d.wordle.guess('g', 'x', 'vi', 'gió lung').error, undefined);
+  assert.equal(d.wordle.guess('g2', 'x', 'vi', 'gió lung').error, 'unknown');
+  d.dict.online = () => new Promise(() => {});
+  const began = Date.now();
+  assert.match((await act(d, 'modal', `wd:word:${day}`, 'sao tuôn')).text, /Chưa tra được/);
+  assert.ok(Date.now() - began < 2_500);
+});
