@@ -123,6 +123,7 @@ export const EN = {
   'Ván đã kết thúc. Gõ `/baucua` để mở ván mới.': 'This round is over. Type `/baucua` to start a new one.',
   'Chọn **bầu, cua, tôm, cá, gà** hoặc **nai** rồi nhập số xu muốn cược ({0} đến {1} {2}).': 'Pick **gourd, crab, shrimp, fish, chicken** or **deer**, then enter your bet ({0} to {1} {2}).',
   'Cược được nhiều con. Mỗi con trúng trả 1 lần tiền cược, kèm hoàn lại tiền gốc.': 'You can bet on several symbols. Each match pays 1× your bet, and you get your bet back.',
+  'sau **{0} giây**': 'in **{0}s**',
   '⏳ Lắc <t:{0}:R>.': '⏳ Rolling <t:{0}:R>.',
   'Mở bát thứ {0}...': 'Revealing bowl {0}...',
   'Đang xóc dĩa...': 'Shaking the dice...',

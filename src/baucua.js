@@ -78,7 +78,14 @@ export class BauCua {
 
   /** Lên lịch lại các ván còn dở khi bot khởi động. */
   resume() {
-    for (const r of this.store.bcRounds(this.kind)) this.#schedule(r.channel_id, r.ends_at);
+    for (const r of this.store.bcRounds(this.kind)) {
+      this.#schedule(r.channel_id, r.ends_at);
+      // Vẽ lại bảng để đồng hồ đếm tiếp.
+      if (r.message_id && r.ends_at > this.now()) {
+        this.edit(r.channel_id, r.message_id, this.board(r.ends_at, false, speak(this.store, r.guild_id)))
+          .catch((e) => console.error('Không vẽ lại được bảng cược:', this.kind, e.message));
+      }
+    }
   }
 
   bet({ channelId, messageId, userId, animal, text }) {

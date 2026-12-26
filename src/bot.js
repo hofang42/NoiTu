@@ -10,6 +10,7 @@ import { TAIXIU, TaiXiu } from './taixiu.js';
 import { RACE, Race } from './race.js';
 import { AUCTION_PREFIX, Auction } from './auction.js';
 import { BALLOON_PREFIX, Balloon } from './balloon.js';
+import { Countdown } from './countdown.js';
 import { Pace } from './pace.js';
 import { Pot } from './pot.js';
 import { COIN, GIFT_DAILY, giftReply, parseAmount } from './economy.js';
@@ -245,7 +246,7 @@ export const economyCommands = [
 ];
 
 /** Lệnh /baucua, /taixiu, /cash, /top, /give, nút chọn cửa và ô nhập số xu (cả đua vịt). */
-export async function handleEconomy(interaction, { store, baucua, taixiu, race }) {
+export async function handleEconomy(interaction, { store, baucua, taixiu, race, countdown }) {
   if (!interaction.inGuild()) return;
   const { channelId, guildId, user } = interaction;
   const t = speak(store, guildId, user.id);
@@ -276,9 +277,15 @@ export async function handleEconomy(interaction, { store, baucua, taixiu, race }
     const [table, info] = { baucua: [baucua, BAUCUA], taixiu: [taixiu, TAIXIU] }[interaction.commandName] ?? [];
     if (table) {
       // Bảng là câu trả lời của lệnh, nên bot không cần quyền gửi tin để mở ván.
-      const opened = await table.open(channelId, guildId, {
+      const raw = {
         post: async (_, board) => (await interaction.reply({ ...board, withResponse: true })).resource.message.id,
-        edit: (board) => interaction.editReply(board),
+        edit: (_, id, board) => interaction.editReply(board),
+      };
+      const via = countdown?.wrap(raw, () => speak(store, guildId)) ?? raw;
+      let boardId;
+      const opened = await table.open(channelId, guildId, {
+        post: async (id, board) => (boardId = await via.post(id, board)),
+        edit: (board) => via.edit(channelId, boardId, board),
         followUp: async (msg) => (await interaction.followUp(msg)).id,
         editFollowUp: (id, msg) => interaction.webhook.editMessage(id, msg),
       });
@@ -507,9 +514,12 @@ export function createBot(deps) {
   let dice = {};
   let tiles = null;
   const channel = (id) => client.channels.fetch(id);
-  const post = async (id, msg) => (await (await channel(id)).send(msg)).id;
-  const edit = async (id, messageId, msg) => { await (await channel(id)).messages.edit(messageId, msg); };
   const { store, dict } = deps;
+  const countdown = new Countdown();
+  const { post, edit } = countdown.wrap({
+    post: async (id, msg) => (await (await channel(id)).send(msg)).id,
+    edit: async (id, messageId, msg) => { await (await channel(id)).messages.edit(messageId, msg); },
+  }, (id) => speak(store, client.channels.cache.get(id)?.guildId));
   const pace = new Pace();
   const { sleep, track } = pace;
   const baucua = new BauCua({ store, emoji: (id) => animals[id] ?? null, post, edit, sleep, track });
@@ -520,7 +530,7 @@ export function createBot(deps) {
   pot.refundAll(); // ván bị cắt ngang ở lần chạy trước
   const hunting = new Hunting({ progress });
   const all = {
-    ...deps, baucua, taixiu, race, progress, hunting,
+    ...deps, countdown, baucua, taixiu, race, progress, hunting,
     auction: new Auction({ store, progress, pot, post, edit, sleep, track }),
     balloon: new Balloon({ store, progress, pot, post, edit }),
     fishing: new Fishing({ progress }),
