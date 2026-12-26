@@ -1,5 +1,9 @@
 /** Mỗi kênh cách ngần này mới sửa một lần. Discord cho khoảng 5 lần sửa mỗi 5 giây, phần còn lại để dành cho trò chơi. */
 export const TICK_MS = 2_000;
+/** Từ số này trở xuống thì đếm từng giây, nếu kênh chỉ có một bảng và Discord đang nhận nhanh. */
+export const LAST_SECONDS = 5;
+/** Một lần sửa lâu hơn mức này là Discord đang bắt chờ, bảng đó quay về nhịp thường. */
+const SLOW_MS = 700;
 /** Mốc xa hơn mức này (nghỉ săn, bẫy...) thì để Discord tự hiện. */
 const SOON_MS = 120_000;
 const FAILS_MAX = 2;
@@ -58,9 +62,17 @@ export class Countdown {
     if (!this.#timers.has(board.channelId)) this.#later(board.channelId);
   }
   #later(channelId) {
-    const timer = this.setTimer(() => this.#tick(channelId), TICK_MS);
+    const timer = this.setTimer(() => this.#tick(channelId), this.#delay(channelId));
     timer?.unref?.();
     this.#timers.set(channelId, timer);
+  }
+  /** Chờ bao lâu tới nhịp sau. Ở những giây cuối thì canh đúng lúc con số đổi. */
+  #delay(channelId) {
+    const [board, other] = [...this.#boards.values()].filter((b) => b.channelId === channelId);
+    if (!board || other || board.slow) return TICK_MS;
+    const left = board.endsAt - this.now();
+    const last = (LAST_SECONDS + 1) * 1_000;
+    return left < last ? Math.max(0, left % 1_000) + 1 : Math.min(TICK_MS, left - last + 1);
   }
   /** Mỗi nhịp chỉ sửa một tin, tin nào lâu chưa sửa nhất thì trước. Gửi xong mới hẹn nhịp sau. */
   async #tick(channelId) {
@@ -77,6 +89,7 @@ export class Countdown {
       try {
         await board.edit(channelId, id, this.#render(board));
         board.fails = 0;
+        board.slow = this.now() - board.at > SLOW_MS;
       } catch (e) {
         // Tin bị xoá hoặc mất quyền thì thôi đếm. Trò chơi vẫn chạy bình thường.
         if (++board.fails >= FAILS_MAX && this.#boards.get(id) === board) {

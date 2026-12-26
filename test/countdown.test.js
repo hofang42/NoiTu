@@ -12,13 +12,14 @@ function setup(t = VI) {
   let gate = null;
   let fail = false;
   let n = 0;
-  const counter = new Countdown({ now: () => clock.t, setTimer: (fn, ms) => { timers.push(fn); assert.equal(ms, TICK_MS); } });
+  const waits = [];
+  const counter = new Countdown({ now: () => clock.t, setTimer: (fn, ms) => { timers.push(fn); waits.push(ms); assert.ok(ms > 0 && ms <= TICK_MS); } });
   const raw = {
     post: async (c, view) => { sent.push(['post', view]); return `m${++n}`; },
     edit: async (c, id, view) => { sent.push([id, view]); if (gate) await gate; if (fail) throw new Error('gone'); },
   };
-  const d = { clock, timers, sent, ...counter.wrap(raw, () => t), hold: (p) => { gate = p; }, fail: (x) => { fail = x; } };
-  d.tick = async (ms = TICK_MS) => { clock.t += ms; const list = timers.splice(0); await Promise.all(list.map((f) => f())); };
+  const d = { clock, timers, sent, waits, ...counter.wrap(raw, () => t), hold: (p) => { gate = p; }, fail: (x) => { fail = x; } };
+  d.tick = async (ms = waits.at(-1)) => { clock.t += ms; const list = timers.splice(0); await Promise.all(list.map((f) => f())); };
   return d;
 }
 const view = (d, seconds, text = 'Lắc') => ({ content: `${text} <t:${Math.ceil((d.clock.t + seconds * 1000) / 1000)}:R>.` });
@@ -28,11 +29,11 @@ test('đếm ngược: số giây giảm dần, hết giờ thì ngừng sửa',
   const d = setup();
   await d.post('c', view(d, 10));
   assert.match(last(d), /Lắc sau \*\*10 giây\*\*\./);
-  await d.tick();
-  assert.match(last(d), /sau \*\*8 giây\*\*/);
-  for (let i = 0; i < 10; i++) await d.tick();
-  assert.match(last(d), /sau \*\*2 giây\*\*/);
-  assert.equal(d.sent.length, 5);
+  for (let i = 0; i < 12; i++) await d.tick();
+  const shown = d.sent.map(([, v]) => Number(/\*\*(\d+)/.exec(v.content)[1]));
+  assert.deepEqual(shown.slice(-5), [5, 4, 3, 2, 1]); // những giây cuối đếm từng số
+  assert.deepEqual(shown.slice(0, 3), [10, 8, 6]);
+  assert.ok(shown.length <= 8);
   assert.equal(d.timers.length, 0);
 });
 test('đếm ngược: tin thường và mốc xa giữ nguyên, server tiếng Anh thì hiện tiếng Anh', async () => {
@@ -94,4 +95,22 @@ test('đếm ngược: bot khởi động lại giữa ván cược thì vẽ l�
     edit: async (...args) => { edits.push(args); } }).resume();
   assert.deepEqual(edits.map(([c, m]) => [c, m]), [['c', 'm']]); // ván đã hết giờ thì để lúc trả thưởng tự khoá bảng
   assert.match(edits[0][2].embeds[0].data.description, /<t:20:R>/);
+});
+test('đếm ngược: giây cuối mà kênh có hai bảng, hoặc Discord chậm, thì giữ nhịp 2 giây', async () => {
+  const two = setup();
+  await two.post('c', view(two, 5));
+  await two.post('c', view(two, 5));
+  await two.tick();
+  assert.equal(two.waits.at(-1), TICK_MS);
+  const slow = setup();
+  const id = await slow.post('c', view(slow, 5));
+  let open;
+  slow.hold(new Promise((r) => { open = r; }));
+  const ticking = slow.tick();
+  await new Promise(setImmediate);
+  slow.clock.t += 900;
+  open();
+  await ticking;
+  assert.equal(slow.sent.at(-1)[0], id);
+  assert.equal(slow.waits.at(-1), TICK_MS);
 });
