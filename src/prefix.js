@@ -14,6 +14,7 @@ import { RACE } from './race.js';
 import { TAIXIU } from './taixiu.js';
 import { TRIVIA_KINDS, TRIVIA_ROUNDS_MAX } from './trivia.js';
 import { VTV_ROUNDS_MAX } from './vtv.js';
+import { EN_LENGTHS } from './wordle.js';
 
 export const PREFIX = 'hb';
 
@@ -217,9 +218,11 @@ const handlers = {
     const all = speak(store, guildId); // cả kênh cùng đọc bảng này nên theo ngôn ngữ của server
     const room = wordle.room(channelId);
     if (!['dung', 'stop'].includes(args[0])) {
-      const lang = args.find((a) => Object.hasOwn(BOT_LANGS, a));
+      const size = args.find((a) => /^\d+$/.test(a));
+      const lang = args.find((a) => Object.hasOwn(BOT_LANGS, a)) ?? (size ? 'en' : undefined);
+      if (size && (lang !== 'en' || !EN_LENGTHS.includes(Number(size)))) return reply(t('Tiếng Anh chọn được 5, 6 hoặc 7 chữ cái, ví dụ `hbwordle en 6`. Tiếng Việt thì bot tự chọn.'));
       if (room && lang && room.lang !== lang) return reply(t`Kênh này đang chơi dở ván **${BOT_LANGS[room.lang]}**. Đoán xong hoặc gõ \`hbwordle stop\` rồi mở ván mới.`);
-      return reply(wordle.roomView(room ?? wordle.openRoom(channelId, guildId, userId, lang), all));
+      return reply(wordle.roomView(room ?? wordle.openRoom(channelId, guildId, userId, lang, size && Number(size)), all));
     }
     if (!room) return reply(t('Kênh này không có ván đoán từ nào.'));
     if (room.owner !== userId && !canManage(message)) return reply(t('Chỉ người mở hoặc người có quyền **Quản lý kênh** được dừng.'));

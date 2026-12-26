@@ -22,7 +22,7 @@ import { FISH_PREFIX, Fishing } from './fishing.js';
 import { Hunting } from './hunting.js';
 import { Progress } from './progress.js';
 import { TRIVIA_PREFIX, Trivia } from './trivia.js';
-import { WORDLE_PREFIX, Wordle } from './wordle.js';
+import { MEANING_PREFIX, WORDLE_PREFIX, Wordle } from './wordle.js';
 import { VTV_NEXT, VuaTiengViet } from './vtv.js';
 import { WILD_PREFIX, Wild } from './wild.js';
 import { WOLF_PREFIX, Werewolf } from './werewolf.js';
@@ -137,6 +137,45 @@ export async function handleSource(interaction, deps) {
   return interaction.reply({ ...payload, flags: payload.flags | MessageFlags.Ephemeral });
 }
 
+/** Nghĩa của một từ kèm nguồn. `vi`: phần lời của bot bằng tiếng Việt. `found` là false nếu không lấy được nghĩa. */
+async function meaningOf(lang, word, { store, dict }, vi = lang === 'vi') {
+  const preferred = store.onlineSource(lang, word);
+  const entries = await dict.online.definitions(lang, word, preferred);
+  const lines = [`**${escapeMarkdown(word)}**`];
+  if (entries.length) {
+    for (const line of definitionLines(entries)) {
+      if (lines.join('\n').length + line.length + 1 > 2000) break;
+      lines.push(line);
+    }
+  } else {
+    lines.push(vi ? 'Chưa lấy được định nghĩa từ nguồn trực tuyến.' : 'No definition available from the online sources.');
+    const wiki = lang === 'vi' ? 'vi.wiktionary.org' : 'en.wiktionary.org';
+    const url = preferred ?? `https://${wiki}/wiki/Special:Search?search=${encodeURIComponent(word)}`;
+    lines.push(`[${vi ? 'Tra từ' : 'Look up this word'}](<${url}>)`);
+  }
+  return { content: lines.join('\n'), found: entries.length > 0 };
+}
+
+/** Nghĩa đã tra, vì sau một ván cả kênh thường cùng bấm xem một từ. */
+const meanings = new Map();
+const MEANINGS_MAX = 200;
+/** Nút xem nghĩa đáp án Wordle: chỉ người bấm thấy, để không ai làm rối kênh. */
+async function handleMeaning(interaction, deps, t) {
+  const [lang, word] = interaction.customId.slice(MEANING_PREFIX.length).split(':');
+  await interaction.deferReply({ flags: MessageFlags.Ephemeral }); // tra mạng có thể lâu hơn 3 giây
+  const id = `${lang}:${word}`;
+  let content = meanings.get(id);
+  if (!content) {
+    const r = await meaningOf(lang, word, deps, t.lang === 'vi');
+    content = r.content;
+    if (r.found) {
+      if (meanings.size >= MEANINGS_MAX) meanings.delete(meanings.keys().next().value);
+      meanings.set(id, content);
+    }
+  }
+  return interaction.editReply({ content, flags: MessageFlags.SuppressEmbeds, allowedMentions: { parse: [] } });
+}
+
 export async function handleQuestion(reaction, user, deps) {
   if (reaction.emoji.name !== QUESTION || user.bot) return;
   let message = reaction.message;
@@ -148,23 +187,9 @@ export async function handleQuestion(reaction, user, deps) {
     if (user.partial && (await user.fetch()).bot) return;
     if (message.partial) message = await message.fetch();
     const { lang, word } = source;
-    const vi = lang === 'vi';
-    const preferred = deps.store.onlineSource(lang, word);
-    const entries = await deps.dict.online.definitions(lang, word, preferred);
-    const lines = [`**${escapeMarkdown(word)}**`];
-    if (entries.length) {
-      for (const line of definitionLines(entries)) {
-        if (lines.join('\n').length + line.length + 1 > 2000) break;
-        lines.push(line);
-      }
-    } else {
-      lines.push(vi ? 'Chưa lấy được định nghĩa từ nguồn trực tuyến.' : 'No definition available from the online sources.');
-      const wiki = vi ? 'vi.wiktionary.org' : 'en.wiktionary.org';
-      const url = preferred ?? `https://${wiki}/wiki/Special:Search?search=${encodeURIComponent(word)}`;
-      lines.push(`[${vi ? 'Tra từ' : 'Look up this word'}](<${url}>)`);
-    }
+    const { content } = await meaningOf(lang, word, deps);
     await message.reply({
-      content: lines.join('\n'),
+      content,
       flags: MessageFlags.SuppressEmbeds,
       allowedMentions: { parse: [], repliedUser: false },
       failIfNotExists: true,
@@ -413,6 +438,9 @@ export async function handleGames(interaction, deps) {
   if (interaction.inGuild() && interaction.isChatInputCommand?.() && interaction.commandName === 'help') {
     const msg = helpMessage(speak(store, interaction.guildId, interaction.user.id), interaction.user.id);
     return interaction.reply({ ...msg, flags: msg.flags | MessageFlags.Ephemeral });
+  }
+  if (interaction.inGuild() && interaction.customId?.startsWith(MEANING_PREFIX)) {
+    return handleMeaning(interaction, deps, speak(store, interaction.guildId, interaction.user.id));
   }
   if (interaction.inGuild() && (interaction.isChatInputCommand?.() ? interaction.commandName === 'wordle' : interaction.customId?.startsWith(WORDLE_PREFIX))) {
     return wordle.handle(interaction);

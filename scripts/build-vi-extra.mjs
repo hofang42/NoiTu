@@ -69,7 +69,8 @@ const isTypo = (w) => {
 
 const dropped = { names: [], typos: [] };
 // Từ thông dụng mà cả ba nguồn đều thiếu, thêm tay khi có người chơi báo.
-const BY_HAND = ['trào ngược', 'đôi mắt', 'cơn mưa', 'cơn gió', 'làn gió', 'làn da', 'tia nắng', 'bờ vai', 'ngọn đồi', 'học bài'];
+const BY_HAND = ['trào ngược', 'đôi mắt', 'cơn mưa', 'cơn gió', 'làn gió', 'làn da', 'tia nắng', 'bờ vai', 'ngọn đồi', 'học bài',
+  'ngoằng ngoèo', 'mỉ miều', 'nhân tướng', 'thang bậc', 'sót lại'];
 const kept = new Set([...defined, ...BY_HAND.map(key).filter((w) => !known.has(w))]);
 for (const w of seen) {
   if (kept.has(w)) continue;

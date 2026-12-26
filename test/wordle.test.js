@@ -6,7 +6,7 @@ import { START_COINS } from '../src/economy.js';
 import { TILE_KEYS, loadTiles } from '../src/emoji.js';
 import { EN_T, VI } from '../src/lang.js';
 import { Dictionary, loadWords } from '../src/dictionary.js';
-import { ROOM_DAILY, ROOM_HELP_COINS, ROOM_TRIES, ROOM_WAIT_MS, ROOM_WIN_COINS, WORDLE_COINS, Wordle, loadAnswers, paint, plain } from '../src/wordle.js';
+import { ROOM_DAILY, ROOM_HELP_COINS, ROOM_WAIT_MS, ROOM_WIN_COINS, WORDLE_COINS, Wordle, loadAnswers, paint, plain, roomTries } from '../src/wordle.js';
 import { ids, say, setup as bot, words as read } from './hb-helpers.js';
 
 const DAY = 24 * 3600_000;
@@ -40,11 +40,13 @@ test('đoán từ: tô màu đúng khi chữ lặp', () => {
 });
 test('đoán từ: danh sách đáp án hợp lệ, có trong từ điển, không trùng', () => {
   const dict = new Dictionary({ words: loadWords(), store: {}, online: async () => false });
-  const { vi, en } = loadAnswers();
+  const { vi, en, long } = loadAnswers();
   assert.ok(vi.length > 300 && en.length > 300);
   for (const w of vi) { assert.ok(dict.has('vi', w), w); assert.match(plain(w), /^[a-z]{6,8}$/, w); }
   for (const w of en) { assert.ok(dict.has('en', w), w); assert.match(w, /^[a-z]{5}$/, w); }
-  for (const list of [vi, en]) assert.equal(new Set(list.map(plain)).size, list.length);
+  for (const w of long) { assert.ok(dict.has('en', w), w); assert.match(w, /^[a-z]{6,7}$/, w); }
+  for (const n of [6, 7]) assert.ok(long.filter((w) => w.length === n).length > 250);
+  for (const list of [vi, en, long]) assert.equal(new Set(list.map(plain)).size, list.length);
 });
 test('đoán từ: mỗi server một thứ tự, đi hết danh sách mới lặp, khởi động lại không đổi', () => {
   const d = bot();
@@ -73,7 +75,7 @@ test('đoán từ: chơi trọn ván, riêng tư, thưởng một lần', async 
   assert.match((await send('SINH hoc')).text, /đã được đoán/);
   const won = await send('hoc sinh');
   assert.match(won.text, /Đúng rồi! Từ hôm nay là \*\*học sinh\*\*/);
-  assert.deepEqual(ids(won.view), []);
+  assert.deepEqual(ids(won.view), ['wd:mean:vi:học sinh']);
   assert.match(won.shared.content, /25\/12\*\* · <@a> \*\*2\/6\*\* · \+2\.000/);
   assert.doesNotMatch(won.shared.content, /học|hoc|🇭/i);
   assert.equal(d.store.coins('g', 'a'), START_COINS + WORDLE_COINS[1]);
@@ -122,7 +124,7 @@ test('bảng chung: nhiều người cùng đoán, khởi động lại vẫn ti
   const { modal } = await act(d, 'button', button, '', 'b');
   const send = (word, user) => act(d, 'modal', modal.custom_id, word, user);
   const first = await send('sinh học', 'a');
-  assert.match(first.text, /<@a>[\s\S]*còn \*\*7\*\*/);
+  assert.match(first.text, /<@a>[\s\S]*còn \*\*6\*\*/);
   assert.equal(first.view.flags & 64, 0);
   assert.match((await send('học sinh', 'a')).text, /Nhường người khác/);
   assert.ok((await send('sinh học', 'b')).view.flags);
@@ -130,7 +132,7 @@ test('bảng chung: nhiều người cùng đoán, khởi động lại vẫn ti
   assert.deepEqual(ids((await say(d, 'c', 'hbwordle')).last), [button]);
   const won = await send('hoc sinh', 'b');
   assert.match(won.text, /<@b> đoán ra rồi! Đáp án là \*\*học sinh\*\*/);
-  assert.deepEqual(ids(won.view), ['wd:new:vi']);
+  assert.deepEqual(ids(won.view), ['wd:new:vi', 'wd:mean:vi:học sinh']);
   assert.equal(d.store.coins('g', 'b'), START_COINS + ROOM_WIN_COINS);
   assert.equal(d.store.coins('g', 'a'), START_COINS + ROOM_HELP_COINS);
   assert.match((await send('hoc sinh', 'c')).text, /đã xong/);
@@ -148,12 +150,12 @@ test('bảng chung: chơi một mình được, hết lượt, giới hạn thư
   for (let i = 0; i < ROOM_DAILY + 1; i++) d.wordle.guessRoom('c', d.wordle.openRoom('c', 'g', 'a').id, 'a', 'học sinh');
   assert.equal(d.store.coins('g', 'a'), START_COINS + ROOM_DAILY * ROOM_WIN_COINS);
   d.store.setLang('g', 'en');
-  const words = [...'bcdfghij'].map((c) => c.repeat(5));
+  const words = [...'bcdfgh'].map((c) => c.repeat(5));
   d.dict.langs.en.keys = new Set(words);
   const room = d.wordle.openRoom('c', 'g', 'a');
   let r;
   for (const word of words) { r = d.wordle.guessRoom('c', room.id, 'a', word); assert.equal(r.error, undefined); d.clock.t += ROOM_WAIT_MS; }
-  assert.equal(words.length, ROOM_TRIES);
+  assert.equal(words.length, roomTries('en', 5));
   assert.ok(r.over && !r.won && !r.paid.length);
   assert.equal(d.wordle.room('c'), null);
   assert.match(read(d.wordle.roomView(r.room, EN_T, r)), /Out of guesses. The answer is \*\*apple/);
@@ -166,7 +168,7 @@ test('bảng chung: chọn tiếng cho từng ván, ván mới giữ tiếng đ�
   assert.equal(d.wordle.room('c').lang, 'en');
   assert.match((await say(d, 'b', 'hbwordle')).replies[0], /Từ tiếng Anh/);
   const done = await act(d, 'modal', `wd:rword:${d.wordle.room('c').id}`, 'apple');
-  assert.deepEqual(ids(done.view), ['wd:new:en']);
+  assert.deepEqual(ids(done.view), ['wd:new:en', 'wd:mean:en:apple']);
   assert.match((await act(d, 'button', 'wd:new:en')).text, /Từ tiếng Anh/);
   d.wordle.closeRoom('c');
   d.store.setLang('g', 'en');
@@ -194,7 +196,7 @@ test('bảng đoán: chữ nằm trong ô màu, bàn phím giữ màu tốt nh�
   const r = d.wordle.guessRoom('c', id, 'a', 'sinh học');
   const text = short(read(d.wordle.roomView(r.room, VI, r)));
   assert.match(text, /\n\[ys\]\[yi\]\[yn\]\[yh\]\[yh\]\[yo\]\[yc\]  <@a>\n(?:\[empty\]{7}|(?:\[empty\])+)\n/);
-  assert.equal(text.match(/\[empty\]/g).length, 7 * (ROOM_TRIES - 1));
+  assert.equal(text.match(/\[empty\]/g).length, 7 * (roomTries('vi', 7) - 1));
   assert.match(text, /\[kq\]\[kw\][\s\S]*\[ys\]\[kd\]/);
   assert.doesNotMatch(text, /🇸|Chữ không có/);
   d.clock.t += ROOM_WAIT_MS;
@@ -202,8 +204,8 @@ test('bảng đoán: chữ nằm trong ô màu, bàn phím giữ màu tốt nh�
   const last = short(read(d.wordle.roomView(won.room, VI, won)));
   assert.match(last, /\[gh\]\[go\]\[gc\]\[gs\]\[gi\]\[gn\]\[gh\]/);
   assert.doesNotMatch(last, /empty|\[k/);
-  // Bảng dài nhất: 8 chữ, 8 lượt, tên người chơi 19 số, vẫn dưới giới hạn 4000 ký tự của Discord.
-  const guesses = Array.from({ length: ROOM_TRIES - 1 }, () => ({ user: '1234567890123456789', word: 'abcdefgh' }));
+  // Bảng dài nhất: 8 chữ, 7 lượt, tên người chơi 19 số, vẫn dưới giới hạn 4000 ký tự của Discord.
+  const guesses = Array.from({ length: roomTries('vi', 7) - 1 }, () => ({ user: '1234567890123456789', word: 'abcdefgh' }));
   const full = { lang: 'vi', answer: 'ijklmnop', guesses, id: 'x' };
   assert.ok(read(d.wordle.roomView(full, VI)).length <= 4000);
   const mine = d.wordle.guess('g', 'b', 'vi', 'sinh học');
@@ -250,7 +252,7 @@ test('đoán từ: nhận từ server tự thêm, từ tra được trên mạng
   answer = null;
   assert.match((await send('tuôn sáo')).text, /Chưa tra được/);
   answer = true;
-  assert.match((await send('tuôn sáo')).text, /Còn|còn \*\*7/);
+  assert.match((await send('tuôn sáo')).text, /còn \*\*6\*\*/);
   assert.equal(d.wordle.room('c').guesses.length, 1);
   d.store.addCustom('g', 'vi', 'gió lung');
   answer = false;
@@ -263,4 +265,68 @@ test('đoán từ: nhận từ server tự thêm, từ tra được trên mạng
   const began = Date.now();
   assert.match((await act(d, 'modal', `wd:word:${day}`, 'sao tuôn')).text, /Chưa tra được/);
   assert.ok(Date.now() - began < 2_500);
+});
+test('bảng chung tiếng Anh: chọn 5, 6, 7 chữ cái, số lượt theo độ dài', async () => {
+  const d = setup();
+  Object.assign(d.wordle.answers, { en: ['apple', 'eagle'], long: ['banana', 'penguin'] });
+  for (const [cmd, letters, tries] of [['en 5', 5, 6], ['en 6', 6, 6], ['7 en', 7, 7], ['7', 7, 7]]) {
+    const board = (await say(d, 'a', `hbwordle ${cmd}`)).replies[0];
+    assert.match(board, new RegExp(`Từ tiếng Anh có \\*\\*${letters} chữ cái[^]*còn \\*\\*${tries}\\*\\* lượt`));
+    d.wordle.closeRoom('c');
+  }
+  for (const bad of ['en 8', 'en 4', 'vi 7']) assert.match((await say(d, 'a', `hbwordle ${bad}`)).replies[0], /5, 6 hoặc 7/);
+  assert.equal(d.wordle.room('c'), null);
+  const seen = new Set();
+  for (const x of [0, 0.4, 0.9]) { d.wordle.random = () => x; seen.add(d.wordle.openRoom('c', 'g', 'a', 'en').answer.length); d.wordle.closeRoom('c'); }
+  assert.deepEqual([...seen], [5, 6, 7]);
+  // Ván mở từ bản cũ đã đoán 7 lượt: vẫn hiện được và kết thúc ở lượt kế tiếp.
+  const room = d.wordle.openRoom('c', 'g', 'a', 'en', 5);
+  const old = Array.from({ length: 7 }, (_, i) => ({ user: 'a', word: String.fromCharCode(98 + i).repeat(5), at: 0 }));
+  d.store.db.prepare('UPDATE wordle_rooms SET guesses = ?').run(JSON.stringify(old));
+  assert.match(read(d.wordle.roomView(d.wordle.room('c'), VI)), /còn \*\*1\*\* lượt/);
+  const r = d.wordle.guessRoom('c', room.id, 'b', room.answer === 'apple' ? 'eagle' : 'apple');
+  assert.ok(r.over && !r.won);
+});
+test('xem nghĩa đáp án: chỉ có nút khi ván đã xong, trả lời riêng, tra một lần cho cả kênh', async () => {
+  const d = setup();
+  let calls = 0;
+  let entries = [];
+  d.dict.online.definitions = async (lang, word) => { calls++; assert.deepEqual([lang, word], ['vi', 'học sinh']); return entries; };
+  const { id } = d.wordle.openRoom('c', 'g', 'a');
+  assert.ok(!ids(d.wordle.roomView(d.wordle.room('c'), VI)).some((x) => x.includes('mean')));
+  const done = (await act(d, 'modal', `wd:rword:${id}`, 'học sinh')).view;
+  assert.deepEqual(ids(done), ['wd:new:vi', 'wd:mean:vi:học sinh']);
+  const ask = async (user = 'a') => {
+    const seen = {};
+    await handleGames({ inGuild: () => true, guildId: 'g', channelId: 'c', user: { id: user }, customId: 'wd:mean:vi:học sinh', isChatInputCommand: () => false, isButton: () => true,
+      deferReply: async (m) => { seen.flags = m.flags; }, editReply: async (m) => { seen.content = m.content; } }, d);
+    assert.equal(seen.flags, 64);
+    return seen.content;
+  };
+  assert.match(await ask(), /Chưa lấy được[^]*vi\.wiktionary/); // lỗi mạng thì lần sau vẫn tra lại
+  d.store.setLang('e', 'en');
+  assert.match(await ask('e'), /No definition[^]*vi\.wiktionary/);
+  entries = [{ url: 'https://vi.wiktionary.org/wiki/x', definitions: ['Trẻ em học tập ở nhà trường.'] }];
+  for (const u of ['a', 'b', 'c']) assert.match(await ask(u), /\*\*học sinh\*\*\n- Trẻ em học tập/);
+  assert.equal(calls, 3);
+  // Từ của ngày: xong mới có nút, tin khoe ra kênh thì không vì sẽ lộ đáp án.
+  const win = await act(d, 'modal', `wd:word:${day}`, 'học sinh', 'z');
+  assert.deepEqual(ids(win.view), ['wd:mean:vi:học sinh']);
+  assert.deepEqual(ids(win.shared), ['wd:play']);
+});
+test('bảng chung tiếng Việt: 7 lượt cho mọi độ dài, lượt cuối vẫn thắng được', () => {
+  for (const [answer, letters] of [['may rủi', 6], ['học sinh', 7], ['sinh viên', 8]]) {
+    for (const last of [answer, null]) {
+      const d = setup();
+      d.wordle.answers.vi = [answer];
+      const words = [...'bcdfghk'].map((c) => c.repeat(letters));
+      for (const w of words) d.store.addCustom('g', 'vi', w);
+      const { id } = d.wordle.openRoom('c', 'g', 'a');
+      const play = (w) => { d.clock.t += ROOM_WAIT_MS; return d.wordle.guessRoom('c', id, 'a', w); };
+      for (const w of words.slice(0, 6)) { const r = play(w); assert.equal(r.error, undefined); assert.ok(!r.over); }
+      const r = play(last ?? words[6]);
+      assert.equal(r.over, true);
+      assert.equal(r.won, Boolean(last));
+    }
+  }
 });

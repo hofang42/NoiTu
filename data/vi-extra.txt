@@ -3565,6 +3565,7 @@ mệt nách
 mệt quá
 mệt thừ
 mệt đừ
+mỉ miều
 mọc rễ
 mọi bi
 mọi lúc
@@ -3731,6 +3732,7 @@ ngoại truyện
 ngoại trấn
 ngoại tịch
 ngoại tụng
+ngoằng ngoèo
 ngu kiến
 ngu trung
 nguy bách
@@ -3970,6 +3972,7 @@ nhân sơ
 nhân tai
 nhân thần
 nhân thực
+nhân tướng
 nhân tần
 nhân xưng
 nhãn nhục
@@ -4997,6 +5000,7 @@ sóng dợn
 sóng ngang
 sóng ngắn
 sóng trung
+sót lại
 sô diễn
 sông suối
 sõi sàng
@@ -5158,6 +5162,7 @@ than hoa
 than non
 than tiếc
 than trách
+thang bậc
 thang bộ
 thang lương
 thang nhiệt

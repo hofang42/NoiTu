@@ -61,7 +61,7 @@ Gõ `hbhelp`, `/help` hoặc nhắc tên bot để xem lệnh ngay trong Discord
 | `hbauction`, `hbauction big`, `hbauction huge` | Đấu giá kho cũ: thấy 2 món, đoán 3 món trùm kín, ai trả cao nhất lấy cả kho |
 | `hbballoon`, `hbballoon 1k` | Thổi bóng bay 2–10 người, mỗi người góp 100 đến 5.000 xu (mặc định 500), ai làm nổ thì mất tiền |
 | `hbrace` | Đua vịt 30 giây đặt cược, trả từ 3,1 đến 18,5 lần tiền cược |
-| `hbwordle` | Cả kênh cùng đoán một từ trên một bảng chung, 8 lượt. `hbwordle en` hoặc `hbwordle vi` để chọn tiếng, không ghi thì theo ngôn ngữ của server. `hbwordle stop` để dừng |
+| `hbwordle` | Cả kênh cùng đoán một từ trên một bảng chung. Tiếng Việt 7 lượt; tiếng Anh 5 hoặc 6 chữ cái 6 lượt, 7 chữ cái 7 lượt. `hbwordle en` hoặc `hbwordle vi` để chọn tiếng, không ghi thì theo ngôn ngữ của server. `hbwordle en 7` để chọn số chữ cái, không ghi thì ngẫu nhiên từ 5 đến 7. `hbwordle stop` để dừng |
 | `/wordle` hoặc `hbwordle daily` | Đoán từ của ngày kiểu Wordle, 6 lượt, chỉ người chơi thấy bảng. Xong thì bot khoe ô màu ra kênh, không lộ đáp án |
 | `hbtrivia`, `hbtrivia emoji 10`, `hbtrivia stop` | Đố vui trắc nghiệm, mặc định 5 câu, tối đa 15. Loại: `general`, `emoji`, `proverb` |
 | `hbwerewolf`, `hbwerewolf stop` | Mở phòng Ma Sói cho 5–15 người hoặc dừng ván nếu là chủ phòng hay quản lý kênh |
@@ -70,7 +70,9 @@ Tên lệnh và mã món (`river`, `worm`, `chicken`…) đều là tiếng Anh,
 
 Bảng chung: ai cũng đoán được, một người muốn đoán hai lượt liền phải chờ 15 giây. Người đoán ra được 400 xu, người góp lượt được 100 xu, mỗi ngày tính thưởng 10 ván. Ván lưu trong database nên khởi động lại vẫn chơi tiếp.
 
-Từ của ngày đổi lúc 0 giờ giờ Việt Nam, mỗi server một từ, danh sách ở `data/wordle-vi.txt` và `data/wordle-en.txt`. Tiếng Việt đoán theo chữ cái không dấu của từ 2 tiếng. Thứ tự từ trộn với chuỗi bí mật trong database nên đọc code không đoán trước được. Đoán càng ít lượt càng nhiều xu, thắng nhiều ngày liền có thêm.
+Xong ván thì có nút ❓ xem nghĩa của đáp án, chỉ người bấm thấy. Nghĩa lấy từ Wiktionary và DictionaryAPI như ❓ của nối từ.
+
+Từ của ngày đổi lúc 0 giờ giờ Việt Nam, mỗi server một từ, danh sách ở `data/wordle-vi.txt` và `data/wordle-en.txt`. Từ tiếng Anh 6 và 7 chữ cái chỉ có ở bảng chung, nằm ở `data/wordle-en-long.txt`. Tiếng Việt đoán theo chữ cái không dấu của từ 2 tiếng. Thứ tự từ trộn với chuỗi bí mật trong database nên đọc code không đoán trước được. Đoán càng ít lượt càng nhiều xu, thắng nhiều ngày liền có thêm.
 
 Câu đố vui bằng tiếng Việt, nằm ở `data/trivia.txt`: mỗi dòng gồm loại, câu hỏi, đáp án đúng rồi ba đáp án sai, cách nhau bằng dấu gạch đứng. Mỗi người được trả xu tối đa 30 câu đúng mỗi ngày.
 

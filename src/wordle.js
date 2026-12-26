@@ -9,13 +9,21 @@ import { speak } from './lang.js';
 import { parse } from './text.js';
 
 export const WORDLE_PREFIX = 'wd:';
+/** Nút xem nghĩa đáp án, chỉ gắn khi ván đã xong. Bot xử lý nút này ở bot.js cùng chỗ với ❓ của nối từ. */
+export const MEANING_PREFIX = 'wd:mean:';
 export const TRIES = 6;
 /** Thưởng theo số lần đoán: đúng ngay lần đầu được nhiều nhất. */
 export const WORDLE_COINS = [3_000, 2_000, 1_500, 1_200, 1_000, 800];
 /** Mỗi ngày thắng liên tiếp cộng thêm chừng này, tối đa 10 ngày. */
 export const WORDLE_STREAK_COINS = 100;
+/**
+ * Mô phỏng người chơi cho Wordle gốc (tiếng Anh 5 chữ, 6 lượt) thắng khoảng 87%. Tiếng Việt 7 lượt được 85-92%,
+ * tức là ngang mức đó; 8 lượt thì dễ quá, còn 6 lượt thì từ 6-7 chữ chỉ còn khoảng 80%.
+ */
+export const roomTries = (lang, length) => (lang === 'vi' ? 7 : Math.max(6, length));
+/** Số chữ cái chọn được ở bảng chung tiếng Anh. */
+export const EN_LENGTHS = [5, 6, 7];
 /** Bảng chung của cả kênh: người đoán ra và những người đã góp lượt đều có thưởng. */
-export const ROOM_TRIES = 8;
 export const ROOM_WIN_COINS = 400;
 export const ROOM_HELP_COINS = 100;
 /** Mỗi ngày chỉ trả xu cho chừng này ván chung, để không ai cày xu. */
@@ -33,7 +41,8 @@ const MISS = '⬛';
 export const plain = (text) => text.toLowerCase().replaceAll('đ', 'd').normalize('NFD').replace(/[^a-z]/g, '');
 const readList = (lang) => readFileSync(new URL(`../data/wordle-${lang}.txt`, import.meta.url), 'utf8')
   .split(lang === 'vi' ? /\r?\n/ : /\s+/).filter(Boolean);
-export const loadAnswers = () => ({ vi: readList('vi'), en: readList('en') });
+/** `long` là từ tiếng Anh 6 và 7 chữ cái, chỉ dùng ở bảng chung. Từ của ngày vẫn 5 chữ cái. */
+export const loadAnswers = () => ({ vi: readList('vi'), en: readList('en'), long: readList('en-long') });
 
 /** Màu từng chữ. Chữ xuất hiện bao nhiêu lần trong đáp án thì chỉ được tô chừng ấy lần. */
 export function paint(guess, answer) {
@@ -153,6 +162,9 @@ export class Wordle {
     return { coins, streak };
   }
 
+  #meaningButton(lang, answer, t) {
+    return new ButtonBuilder().setCustomId(`${MEANING_PREFIX}${lang}:${answer}`).setEmoji('❓').setLabel(t('Xem nghĩa')).setStyle(ButtonStyle.Secondary);
+  }
   #playButton(t) { return new ButtonBuilder().setCustomId(`${WORDLE_PREFIX}play`).setLabel(t('Chơi')).setStyle(ButtonStyle.Success); }
 
   /** Tin mời chơi trong kênh, không lộ gì về đáp án. */
@@ -201,7 +213,7 @@ export class Wordle {
       this.#head(t('🟩 Từ của ngày'), game.lang, answer.length, t),
       this.#grid(game.guesses.map((word) => ({ word })), answer, TRIES, game.over, t).join('\n'),
       [game.over ? '' : note, status, game.over ? note : ''].filter(Boolean).join('\n'),
-    ], game.over ? null : new ButtonBuilder().setCustomId(`${WORDLE_PREFIX}guess:${game.day}`).setLabel(t('Đoán')).setStyle(ButtonStyle.Success));
+    ], game.over ? this.#meaningButton(game.lang, game.answer, t) : new ButtonBuilder().setCustomId(`${WORDLE_PREFIX}guess:${game.day}`).setLabel(t('Đoán')).setStyle(ButtonStyle.Success));
   }
 
   /** Kết quả đăng ra kênh: chỉ có ô màu, người chưa chơi đọc vẫn không biết đáp án. */
@@ -226,13 +238,20 @@ export class Wordle {
   }
 
   /** Ván đang chơi của kênh, chưa có thì mở ván mới. Không chọn `lang` thì theo ngôn ngữ của server. */
-  openRoom(channelId, guildId, owner, lang = speak(this.store, guildId).lang) {
+  openRoom(channelId, guildId, owner, lang = speak(this.store, guildId).lang, length = null) {
     const open = this.room(channelId);
     if (open) return open;
     // Bảng chung ai cũng thấy, nên tránh trùng từ của ngày kẻo lộ đáp án.
     const daily = this.answerOf(guildId, lang);
-    const others = this.answers[lang].filter((w) => w !== daily);
-    const list = others.length ? others : this.answers[lang];
+    const all = lang === 'en' ? [...this.answers.en, ...(this.answers.long ?? [])] : this.answers[lang];
+    let list = all.filter((w) => w !== daily);
+    if (lang === 'en') {
+      // Chọn số chữ cái trước rồi mới chọn từ, để độ dài nào cũng ra đều dù danh sách dài ngắn khác nhau.
+      const lengths = EN_LENGTHS.filter((n) => list.some((w) => w.length === n));
+      const n = length ?? lengths[Math.floor(this.random() * lengths.length)];
+      list = list.filter((w) => w.length === n);
+    }
+    if (!list.length) list = all;
     this.store.db.prepare('INSERT INTO wordle_rooms VALUES (?, ?, ?, ?, ?, ?, ?)')
       .run(channelId, randomUUID().slice(0, 8), guildId, owner, lang, list[Math.floor(this.random() * list.length)], '[]');
     return this.room(channelId);
@@ -253,7 +272,7 @@ export class Wordle {
     if (last?.user === userId && this.now() < last.at + ROOM_WAIT_MS) return { room, error: 'wait', until: last.at + ROOM_WAIT_MS };
     room.guesses.push({ user: userId, word, at: this.now() });
     const won = word === answer;
-    const over = won || room.guesses.length >= ROOM_TRIES;
+    const over = won || room.guesses.length >= roomTries(room.lang, answer.length);
     return this.progress.tx(() => {
       if (!over) {
         this.store.db.prepare('UPDATE wordle_rooms SET guesses = ? WHERE channel_id = ?').run(JSON.stringify(room.guesses), channelId);
@@ -273,16 +292,18 @@ export class Wordle {
   /** Bảng chung, cả kênh cùng thấy. */
   roomView(room, t, { won = false, over = false, paid = [] } = {}) {
     const answer = plain(room.answer);
+    // Ván mở từ trước khi giảm số lượt có thể đã đoán quá mức mới: cho thêm đúng một lượt.
+    const tries = Math.max(roomTries(room.lang, answer.length), room.guesses.length + (over ? 0 : 1));
     const gains = paid.filter(([, coins]) => coins).map(([u, coins]) => `<@${u}> +${t.coins(coins)}`);
     const status = over
       ? [`### ${won ? t`🎉 <@${paid[0][0]}> đoán ra rồi! Đáp án là **${room.answer}**.` : t`Hết lượt. Đáp án là **${room.answer}**.`}`, gains.length && `💰 ${gains.join(', ')} ${COIN}`].filter(Boolean)
-      : [t`Ai cũng đoán được. Cả kênh còn **${ROOM_TRIES - room.guesses.length}** lượt.`, this.#legend(t)];
+      : [t`Ai cũng đoán được. Cả kênh còn **${tries - room.guesses.length}** lượt.`, this.#legend(t)];
     return card(!over ? ACCENT.play : won ? ACCENT.won : ACCENT.lost, [
       this.#head(t('🟩 Cả kênh đoán từ'), room.lang, answer.length, t),
-      this.#grid(room.guesses, answer, ROOM_TRIES, over, t).join('\n'),
+      this.#grid(room.guesses, answer, tries, over, t).join('\n'),
       status.join('\n'),
     ], over
-      ? new ButtonBuilder().setCustomId(`${WORDLE_PREFIX}new:${room.lang}`).setLabel(t('Ván mới')).setStyle(ButtonStyle.Primary)
+      ? [new ButtonBuilder().setCustomId(`${WORDLE_PREFIX}new:${room.lang}`).setLabel(t('Ván mới')).setStyle(ButtonStyle.Primary), this.#meaningButton(room.lang, room.answer, t)]
       : new ButtonBuilder().setCustomId(`${WORDLE_PREFIX}room:${room.id}`).setLabel(t('Đoán')).setStyle(ButtonStyle.Success));
   }
 

@@ -11,6 +11,7 @@ const groups = (t) => [
   { id: 'games', icon: '🎮', name: t('Trò chơi chung'), about: t('Nối từ, đoán từ, đố vui, Ma Sói'), lines: [
     t('`/noitu start` nối từ, chơi cả ngày trong một kênh'),
     t('`hbwordle` cả kênh cùng đoán một từ, thêm `en` hoặc `vi` để chọn tiếng'),
+    t('`hbwordle en 7` tiếng Anh 5, 6 hoặc 7 chữ cái'),
     t('`/wordle` từ của ngày, chơi riêng, thưởng tới 3.000 xu'),
     t`\`hbtrivia\` đố vui 5 câu, thêm số để đổi (tối đa ${TRIVIA_ROUNDS_MAX})`,
     t('`hbtrivia emoji` chọn loại, có `general`, `emoji`, `proverb`'),

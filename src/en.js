@@ -589,5 +589,8 @@ export const EN = {
   '`hbrace` đua vịt, cược con về nhất': '`hbrace` duck race, bet on the winner',
   '-# Xu chỉ để chơi trong bot, không đổi ra tiền thật.': '-# Coins are only for playing here and have no real-money value.',
   '⚠️ Chưa tra được {0} vì mạng chậm, bạn đoán lại sau vài giây nhé. Lượt này không tính.': '⚠️ Could not look up {0} because the connection is slow. Try again in a few seconds. No try was used.',
+  'Tiếng Anh chọn được 5, 6 hoặc 7 chữ cái, ví dụ `hbwordle en 6`. Tiếng Việt thì bot tự chọn.': 'English words can have 5, 6 or 7 letters, for example `hbwordle en 6`. For Vietnamese the bot picks the length.',
+  '`hbwordle en 7` tiếng Anh 5, 6 hoặc 7 chữ cái': '`hbwordle en 7` English word with 5, 6 or 7 letters',
+  'Xem nghĩa': 'Meaning',
   'Không bỏ phiếu cho người này được.': 'You cannot vote for this player.',
 };
