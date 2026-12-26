@@ -82,6 +82,16 @@ test('điểm danh: chuỗi, thẻ giữ chuỗi, vắng lâu thì còn một n�
   assert.deepEqual([r.streak, r.used, r.halved], [4, 0, true]);
   assert.equal(claim(100).streak, 2);
 });
+test('điểm danh cho biết còn bao lâu và lần tới nhận bao nhiêu', async () => {
+  const d = setup(); // 10 giờ sáng ở Việt Nam
+  assert.match((await say(d, 'a', 'hbdaily')).replies[0], /\+1\.000[^]*sau \*\*14 giờ 0 phút\*\*[^]*\*\*1\.500\*\*/);
+  d.clock.t += 13.5 * 3600_000;
+  assert.match((await say(d, 'a', 'hbdaily')).replies[0], /đã điểm danh rồi[^]*sau \*\*30 phút\*\*[^]*\*\*1\.500\*\*/);
+  d.clock.t += 30 * 60_000 - 1;
+  assert.match((await say(d, 'a', 'hbdaily')).replies[0], /sau \*\*1 phút\*\*/);
+  d.clock.t += 1;
+  assert.match((await say(d, 'a', 'hbdaily')).replies[0], /\+1\.500[^]*sau \*\*24 giờ 0 phút\*\*[^]*\*\*2\.000\*\*/);
+});
 test('nhiệm vụ ngày: thưởng một lần, sang ngày làm lại', () => {
   const d = setup();
   const now = d.clock.t;

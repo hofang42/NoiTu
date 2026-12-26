@@ -2,7 +2,7 @@ import { ActionRowBuilder, ButtonBuilder, ButtonStyle, MessageFlags, PermissionF
 import { SIZES } from './auction.js';
 import { BALLOON_MAX, BALLOON_MIN, BALLOON_STAKE } from './balloon.js';
 import { BAUCUA } from './baucua.js';
-import { COIN, GIFT_DAILY, giftReply, parseAmount } from './economy.js';
+import { COIN, GIFT_DAILY, dailyReward, giftReply, minutesToMidnight, parseAmount } from './economy.js';
 import { kilos } from './fishing.js';
 import { giftLine } from './gift.js';
 import { helpMessage } from './help.js';
@@ -152,11 +152,15 @@ const handlers = {
 
   daily({ progress, guildId, userId, now, reply, t }) {
     const r = progress.claimDaily(guildId, userId, now);
-    if (r.error) return reply(t`Hôm nay bạn đã điểm danh rồi (chuỗi **${r.streak}** ngày). Quay lại sau 0 giờ nhé.`);
+    const left = minutesToMidnight(now);
+    const wait = left < 60 ? t`${left} phút` : t`${Math.floor(left / 60)} giờ ${left % 60} phút`;
+    const next = t`⏰ Lần tới sau **${wait}** (0 giờ Việt Nam), nhận **${t.coins(dailyReward(r.streak + 1))}** ${COIN} và 1 📦 hộp quà.`;
+    if (r.error) return reply(t`Hôm nay bạn đã điểm danh rồi, chuỗi **${r.streak}** ngày.` + '\n' + next);
     return reply([
       t`📅 Điểm danh, chuỗi **${r.streak}** ngày: **+${t.coins(r.reward)}** ${COIN} và 1 📦 hộp quà (\`hbopen\` để mở). Bạn đang có ${t.coins(r.coins)} ${COIN}.`,
       r.used ? t`🧊 Đã dùng ${r.used} thẻ giữ chuỗi cho những ngày bạn vắng.` : null,
       r.halved ? t('Bạn vắng lâu quá nên chuỗi còn một nửa.') : null,
+      next,
       t`-# Đang có ${r.freezes} thẻ giữ chuỗi. Cứ mỗi 7 ngày liền được thêm 1 thẻ, giữ tối đa 2.`,
     ].filter(Boolean).join('\n'), actions(t, 'mo', 'nv'));
   },

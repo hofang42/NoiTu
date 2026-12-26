@@ -40,8 +40,8 @@ function keysOf(src) {
       i++;
     }
   };
-  for (const m of src.matchAll(/(?<![\w$#]|(?<!\bg)\.)(?:t|all|said)`/g)) keys.push(template(m.index + m[0].length)[0]);
-  for (const m of src.matchAll(/(?<![\w$#]|(?<!\bg)\.)(?:(?:t|all|said)\(|named\([^,\n]+, '\w+', )('(?:[^'\\]|\\.)*')/g)) keys.push(Function(`return ${m[1]}`)());
+  for (const m of src.matchAll(/(?<![\p{L}\w$#]|(?<!\bg)\.)(?:t|all|said)`/gu)) keys.push(template(m.index + m[0].length)[0]);
+  for (const m of src.matchAll(/(?<![\p{L}\w$#]|(?<!\bg)\.)(?:(?:t|all|said)\(|named\([^,\n]+, '\w+', )('(?:[^'\\]|\\.)*')/gu)) keys.push(Function(`return ${m[1]}`)());
   return keys;
 }
 const slots = (text) => [...new Set(text.match(/\{\d+\}/g) ?? [])].sort();

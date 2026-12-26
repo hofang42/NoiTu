@@ -19,6 +19,9 @@ export const WOLF_COINS = 1_000;
 /** Ngày theo giờ Việt Nam (UTC+7), dạng "2026-12-18"; hạn mức cho xu tính lại lúc 0 giờ. */
 export const vnDay = (now) => new Date(now + 7 * 3600_000).toISOString().slice(0, 10);
 
+/** Số phút còn lại tới 0 giờ Việt Nam, từ 1 đến 1440. */
+export const minutesToMidnight = (now) => Math.ceil((86_400_000 - (now + 7 * 3600_000) % 86_400_000) / 60_000);
+
 /** Thứ tự giống bảng của Neko: Nai, Bầu, Gà / Cá, Cua, Tôm. */
 export const ANIMALS = [
   { id: 'nai', name: 'Nai', fallback: '🦌' },

@@ -45,7 +45,7 @@ Gõ `hbhelp`, `/help` hoặc nhắc tên bot để xem lệnh ngay trong Discord
 
 | Lệnh | Tác dụng |
 |---|---|
-| `hbdaily` | Điểm danh nhận xu và hộp quà, thưởng tăng đến ngày thứ bảy. Đủ 7 ngày liền được 1 thẻ giữ chuỗi (tối đa 2). Vắng mà hết thẻ thì chuỗi còn một nửa |
+| `hbdaily` | Điểm danh nhận xu và hộp quà, làm mới lúc 0 giờ Việt Nam, thưởng tăng đến ngày thứ bảy. Đủ 7 ngày liền được 1 thẻ giữ chuỗi (tối đa 2). Vắng mà hết thẻ thì chuỗi còn một nửa |
 | `hbquest` | Ba nhiệm vụ trong ngày, giống nhau cho cả server. Gõ lại để nhận thưởng |
 | `hbcash`, `hbtop`, `hbtop zoo`, `hbgive @bạn 5k` | Xem ví, bảng xếp hạng xu, bảng xếp hạng sưu tập thú và cho xu |
 | `hbvtv`, `hbvtv 5`, `hbvtv stop` | Vua Tiếng Việt: một câu, hoặc trận tối đa 10 câu khó dần có bảng điểm. Giải càng sớm càng nhiều xu. Lộ đáp án thì có nút ❓ xem nghĩa |

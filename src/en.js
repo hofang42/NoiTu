@@ -378,7 +378,10 @@ export const EN = {
   '<@{0}> đã bắt được **{1}** ({2}){3}!{4}': '<@{0}> caught the **{1}** ({2}){3}!{4}',
 
   // --- Điểm danh và nhiệm vụ
-  'Hôm nay bạn đã điểm danh rồi (chuỗi **{0}** ngày). Quay lại sau 0 giờ nhé.': 'You already checked in today (streak: **{0}**). Come back after midnight, Vietnam time.',
+  'Hôm nay bạn đã điểm danh rồi, chuỗi **{0}** ngày.': 'You already checked in today, streak **{0}**.',
+  '{0} phút': '{0}m',
+  '{0} giờ {1} phút': '{0}h {1}m',
+  '⏰ Lần tới sau **{0}** (0 giờ Việt Nam), nhận **{1}** {2} và 1 📦 hộp quà.': '⏰ Next one in **{0}** (midnight, Vietnam time): **{1}** {2} and 1 📦 gift box.',
   '📅 Điểm danh, chuỗi **{0}** ngày: **+{1}** {2} và 1 📦 hộp quà (`hbopen` để mở). Bạn đang có {3} {4}.': '📅 Daily check-in, streak **{0}**: **+{1}** {2} and 1 📦 gift box (`hbopen` to open). You have {3} {4}.',
   '🧊 Đã dùng {0} thẻ giữ chuỗi cho những ngày bạn vắng.': '🧊 Streak freezes used for the days you missed: {0}.',
   'Bạn vắng lâu quá nên chuỗi còn một nửa.': 'You were away too long, so your streak was cut in half.',
