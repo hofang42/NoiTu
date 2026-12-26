@@ -1,4 +1,5 @@
 import { EN_MIN_LETTERS, head, key, parse, spellings } from './text.js';
+import { plainSenses } from './wikitext.js';
 
 const HEADERS = { 'User-Agent': 'NoiTuBot/1.0 (Discord word game)' };
 
@@ -34,14 +35,6 @@ function wikiSenses(host, lang, content, title = '') {
   return senses;
 }
 
-function plainSense(sense) {
-  return sense.replace(/\{\{(?:l|m|link|mention|w|wikipedia)\|(?:[a-z-]+\|)?([^|{}]+)(?:\|[^{}]*)?\}\}/gi, '$1')
-    .replace(/\{\{(?:[^|{}]+ of)\|[a-z-]+\|([^|{}]+)(?:\|[^{}]*)?\}\}/gi, (_, word) => `Variant of ${word}`)
-    .replace(/\[\[(?:[^\]|]*\|)?([^\]]+)\]\]/g, '$1')
-    .replace(/\{\{[^{}]*\}\}/g, '')
-    .replace(/<ref\b[^>]*>.*?<\/ref>|<[^>]*>|'{2,}/gi, '')
-    .replace(/\s+/g, ' ').trim();
-}
 const WIKI_QUERY = {
   action: 'query', prop: 'revisions', rvprop: 'content', rvslots: 'main',
   format: 'json', formatversion: '2',
@@ -78,8 +71,7 @@ const wiktionary = (host) => ({ host, async find(lang, word, request, explain = 
     if (!matches(host, lang, page)) continue;
     const url = wikiLink(host, lang, page.title ?? word);
     if (!explain) return { url };
-    const definitions = wikiSenses(host, lang, page.revisions[0].slots.main.content, page.title)
-      .map(plainSense).filter((text) => /\p{L}/u.test(text) && !text.includes('{{'));
+    const definitions = plainSenses(wikiSenses(host, lang, page.revisions[0].slots.main.content, page.title));
     if (definitions.length) return { url, definitions };
   }
 } });
