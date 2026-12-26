@@ -2,6 +2,7 @@ import {
   ActionRowBuilder, ActivityType, ButtonBuilder, ButtonStyle, Client, escapeMarkdown, Events, GatewayIntentBits, MessageFlags, Partials,
   PermissionFlagsBits, SlashCommandBuilder, InteractionContextType,
 } from 'discord.js';
+import { readFileSync } from 'node:fs';
 import { EN_MIN_LETTERS, LANGS, parse, key, tail } from './text.js';
 import { FALLBACK, loadAnimals, loadDice, loadTiles, loadReactions } from './emoji.js';
 import { BAUCUA, BauCua, betModal, betReply } from './baucua.js';
@@ -54,6 +55,10 @@ const ADMIN = new Set(['add', 'remove']);
 const SOURCE_PREFIX = 'noitu-source:';
 const QUESTION = '❓';
 const pendingQuestions = new Set();
+/** Nghĩa viết tay cho các từ mà Wiktionary tiếng Việt chưa có. */
+export const OWN_MEANINGS = new Map(readFileSync(new URL('../data/meanings-vi.txt', import.meta.url), 'utf8')
+  .split(/\r?\n/).filter((line) => line && !line.startsWith('#'))
+  .map((line) => { const at = line.indexOf(' = '); return [key(line.slice(0, at)), line.slice(at + 3).trim()]; }));
 const SOURCE_NAMES = {
   'api.dictionaryapi.dev': 'DictionaryAPI',
   'en.wiktionary.org': 'Wiktionary EN',
@@ -139,6 +144,8 @@ export async function handleSource(interaction, deps) {
 
 /** Nghĩa của một từ kèm nguồn. `vi`: phần lời của bot bằng tiếng Việt. `found` là false nếu không lấy được nghĩa. */
 async function meaningOf(lang, word, { store, dict }, vi = lang === 'vi') {
+  const own = lang === 'vi' ? OWN_MEANINGS.get(key(word)) : undefined;
+  if (own && vi) return { content: `**${escapeMarkdown(word)}**\n- ${escapeMarkdown(own)}`, found: true };
   const preferred = store.onlineSource(lang, word);
   const entries = await dict.online.definitions(lang, word, preferred);
   const lines = [`**${escapeMarkdown(word)}**`];

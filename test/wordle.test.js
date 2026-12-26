@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { handleGames } from '../src/bot.js';
+import { OWN_MEANINGS, handleGames } from '../src/bot.js';
 import { START_COINS } from '../src/economy.js';
 import { TILE_KEYS, loadTiles } from '../src/emoji.js';
 import { EN_T, VI } from '../src/lang.js';
@@ -329,4 +329,23 @@ test('bảng chung tiếng Việt: 7 lượt cho mọi độ dài, lượt cuố
       assert.equal(r.won, Boolean(last));
     }
   }
+});
+test('nghĩa viết tay: đúng dạng, đều là đáp án, hiện ngay mà không tra mạng', async () => {
+  const answers = new Set(loadAnswers().vi);
+  assert.equal(OWN_MEANINGS.size, 39);
+  for (const [word, text] of OWN_MEANINGS) {
+    assert.ok(answers.has(word), word);
+    assert.match(text, /^\p{Lu}.{15,200}\.$/u, word);
+  }
+  const d = setup();
+  let calls = 0;
+  d.dict.online.definitions = async () => { calls++; return [{ url: 'https://en.wiktionary.org/wiki/x', definitions: ['musician'] }]; };
+  const ask = async (word, user) => {
+    let content;
+    await handleGames({ inGuild: () => true, guildId: 'g', channelId: 'c', user: { id: user }, customId: `wd:mean:vi:${word}`, isChatInputCommand: () => false, isButton: () => true,
+      deferReply: async () => {}, editReply: async (m) => { content = m.content; } }, d);
+    return content;
+  };
+  assert.match(await ask('hoa sen', 'a'), /^\*\*hoa sen\*\*\n- Hoa của cây sen/);
+  assert.equal(calls, 0);
 });
