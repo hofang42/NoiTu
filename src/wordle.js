@@ -6,11 +6,10 @@ import {
 import { card } from './card.js';
 import { COIN, vnDay } from './economy.js';
 import { speak } from './lang.js';
+import { meaningButton } from './meaning.js';
 import { parse } from './text.js';
 
 export const WORDLE_PREFIX = 'wd:';
-/** Nút xem nghĩa đáp án, chỉ gắn khi ván đã xong. Bot xử lý nút này ở bot.js cùng chỗ với ❓ của nối từ. */
-export const MEANING_PREFIX = 'wd:mean:';
 export const TRIES = 6;
 /** Thưởng theo số lần đoán: đúng ngay lần đầu được nhiều nhất. */
 export const WORDLE_COINS = [3_000, 2_000, 1_500, 1_200, 1_000, 800];
@@ -162,9 +161,6 @@ export class Wordle {
     return { coins, streak };
   }
 
-  #meaningButton(lang, answer, t) {
-    return new ButtonBuilder().setCustomId(`${MEANING_PREFIX}${lang}:${answer}`).setEmoji('❓').setLabel(t('Xem nghĩa')).setStyle(ButtonStyle.Secondary);
-  }
   #playButton(t) { return new ButtonBuilder().setCustomId(`${WORDLE_PREFIX}play`).setLabel(t('Chơi')).setStyle(ButtonStyle.Success); }
 
   /** Tin mời chơi trong kênh, không lộ gì về đáp án. */
@@ -213,7 +209,7 @@ export class Wordle {
       this.#head(t('🟩 Từ của ngày'), game.lang, answer.length, t),
       this.#grid(game.guesses.map((word) => ({ word })), answer, TRIES, game.over, t).join('\n'),
       [game.over ? '' : note, status, game.over ? note : ''].filter(Boolean).join('\n'),
-    ], game.over ? this.#meaningButton(game.lang, game.answer, t) : new ButtonBuilder().setCustomId(`${WORDLE_PREFIX}guess:${game.day}`).setLabel(t('Đoán')).setStyle(ButtonStyle.Success));
+    ], game.over ? meaningButton(game.lang, game.answer, t) : new ButtonBuilder().setCustomId(`${WORDLE_PREFIX}guess:${game.day}`).setLabel(t('Đoán')).setStyle(ButtonStyle.Success));
   }
 
   /** Kết quả đăng ra kênh: chỉ có ô màu, người chưa chơi đọc vẫn không biết đáp án. */
@@ -303,7 +299,7 @@ export class Wordle {
       this.#grid(room.guesses, answer, tries, over, t).join('\n'),
       status.join('\n'),
     ], over
-      ? [new ButtonBuilder().setCustomId(`${WORDLE_PREFIX}new:${room.lang}`).setLabel(t('Ván mới')).setStyle(ButtonStyle.Primary), this.#meaningButton(room.lang, room.answer, t)]
+      ? [new ButtonBuilder().setCustomId(`${WORDLE_PREFIX}new:${room.lang}`).setLabel(t('Ván mới')).setStyle(ButtonStyle.Primary), meaningButton(room.lang, room.answer, t)]
       : new ButtonBuilder().setCustomId(`${WORDLE_PREFIX}room:${room.id}`).setLabel(t('Đoán')).setStyle(ButtonStyle.Success));
   }
 

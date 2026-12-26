@@ -1,6 +1,7 @@
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder } from 'discord.js';
 import { COIN, VTV_COINS, VTV_WIN_COINS } from './economy.js';
 import { speak } from './lang.js';
+import { meaningButton } from './meaning.js';
 import { key, parse } from './text.js';
 
 export const VTV_NEXT = 'vtv:next';
@@ -32,8 +33,17 @@ export function scramble(word, random = Math.random) {
 export const vtvReward = (ms, hinted) =>
   Math.round(VTV_COINS * (1 - Math.min(ms, VTV_MS) / VTV_MS / 2) * (hinted ? 0.8 : 1) / 10) * 10;
 
-const nextButton = (t) => [new ActionRowBuilder().addComponents(
-  new ButtonBuilder().setCustomId(VTV_NEXT).setLabel(t('Câu tiếp theo')).setStyle(ButtonStyle.Primary))];
+/**
+ * Nút dưới tin lộ đáp án: câu tiếp theo và xem nghĩa. `word` rỗng thì không có nút nghĩa.
+ * Nút câu tiếp theo mang theo đáp án, để bấm rồi vẫn giữ được nút nghĩa của câu cũ.
+ */
+export function answerButtons(word, t, next = true) {
+  const buttons = [
+    next && new ButtonBuilder().setCustomId(word ? `${VTV_NEXT}:${word}` : VTV_NEXT).setLabel(t('Câu tiếp theo')).setStyle(ButtonStyle.Primary),
+    word && meaningButton('vi', word, t),
+  ].filter(Boolean);
+  return buttons.length ? [new ActionRowBuilder().addComponents(buttons)] : [];
+}
 const quiet = { allowedMentions: { parse: [], repliedUser: false } };
 
 /**
@@ -71,13 +81,13 @@ export class VuaTiengViet {
     if (!match) return false;
     const { round } = match;
     const t = speak(this.store, match.guildId);
-    await this.#finish(match, t`🛑 Đã dừng.${round ? t` Đáp án là **${round.answer}**.` : ''}`);
+    await this.#finish(match, t`🛑 Đã dừng.${round ? t` Đáp án là **${round.answer}**.` : ''}`, { word: round?.answer });
     return true;
   }
 
   /** Gửi lỗi thì chỉ ghi log, trận vẫn chạy tiếp. */
-  #tell(match, content) {
-    return this.post(match.channelId, { content, ...quiet }).catch((e) => console.error('Không gửi được tin Vua Tiếng Việt:', e.message));
+  #tell(match, content, components = []) {
+    return this.post(match.channelId, { content, components, ...quiet }).catch((e) => console.error('Không gửi được tin Vua Tiếng Việt:', e.message));
   }
   #is(match, round) { return this.#matches.get(match.channelId) === match && match.round === round; }
   #drop(match) {
@@ -143,9 +153,9 @@ export class VuaTiengViet {
     const text = t`⏰ Hết giờ! Đáp án là **${round.answer}**.`;
     if (match.rounds > 1 && match.played < match.rounds) {
       this.#pause(match);
-      return this.#tell(match, text);
+      return this.#tell(match, text, answerButtons(round.answer, t, false));
     }
-    return this.#finish(match, text, true);
+    return this.#finish(match, text, { completed: true, word: round.answer });
   }
 
   /** Nghỉ một chút rồi ra câu sau. */
@@ -155,8 +165,8 @@ export class VuaTiengViet {
     this.#later(match, () => (this.#matches.get(match.channelId) === match ? this.#ask(match) : null), VTV_BREAK_MS);
   }
 
-  /** `completed`: câu cuối đã giải xong hoặc hết giờ, không phải bị dừng giữa chừng. */
-  #finish(match, text, completed = false) {
+  /** `completed`: câu cuối đã giải xong hoặc hết giờ, không phải bị dừng giữa chừng. `word`: đáp án vừa lộ trong tin này. */
+  #finish(match, text, { completed = false, word } = {}) {
     const t = speak(this.store, match.guildId);
     this.#drop(match);
     const lines = text ? [text] : [];
@@ -169,7 +179,7 @@ export class VuaTiengViet {
         lines.push(t`👑 <@${board[0][0]}> là Vua Tiếng Việt, thưởng thêm **${t.coins(VTV_WIN_COINS)}** ${COIN}!`);
       }
     }
-    return this.post(match.channelId, { content: lines.join('\n'), components: match.rounds > 1 ? [] : nextButton(t), ...quiet });
+    return this.post(match.channelId, { content: lines.join('\n'), components: answerButtons(word, t, match.rounds === 1), ...quiet });
   }
 
   /** true nếu tin nhắn là đáp án đúng. Nhận cả từ khác trong từ điển ghép từ đúng bộ chữ đó. */
@@ -191,9 +201,9 @@ export class VuaTiengViet {
     else this.#drop(match);
     await message.reply({
       content: t`🎉 <@${id}> đúng rồi! Từ cần tìm là **${key(word)}**. +${t.coins(coins)} ${COIN}`,
-      components: match.rounds > 1 ? [] : nextButton(t), ...quiet,
+      components: answerButtons(key(word), t, match.rounds === 1), ...quiet,
     }).catch((e) => console.error('Không trả lời được:', e.message)); // tin bị xoá thì vẫn phải tổng kết trận
-    if (match.rounds > 1 && !more) await this.#finish(match, '', true);
+    if (match.rounds > 1 && !more) await this.#finish(match, '', { completed: true });
     return true;
   }
 }

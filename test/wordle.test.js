@@ -287,7 +287,7 @@ test('bảng chung tiếng Anh: chọn 5, 6, 7 chữ cái, số lượt theo đ�
   const r = d.wordle.guessRoom('c', room.id, 'b', room.answer === 'apple' ? 'eagle' : 'apple');
   assert.ok(r.over && !r.won);
 });
-test('xem nghĩa đáp án: chỉ có nút khi ván đã xong, trả lời riêng, tra một lần cho cả kênh', async () => {
+test('xem nghĩa đáp án: chỉ có nút khi ván đã xong, người đầu bấm thì cả kênh thấy, từ của ngày thì riêng tư', async () => {
   const d = setup();
   let calls = 0;
   let entries = [];
@@ -296,19 +296,29 @@ test('xem nghĩa đáp án: chỉ có nút khi ván đã xong, trả lời riên
   assert.ok(!ids(d.wordle.roomView(d.wordle.room('c'), VI)).some((x) => x.includes('mean')));
   const done = (await act(d, 'modal', `wd:rword:${id}`, 'học sinh')).view;
   assert.deepEqual(ids(done), ['wd:new:vi', 'wd:mean:vi:học sinh']);
-  const ask = async (user = 'a') => {
+  const ask = async (user = 'a', message = 'm1', hidden = false) => {
     const seen = {};
-    await handleGames({ inGuild: () => true, guildId: 'g', channelId: 'c', user: { id: user }, customId: 'wd:mean:vi:học sinh', isChatInputCommand: () => false, isButton: () => true,
+    const flags = { has: (f) => hidden && f === 64 };
+    await handleGames({ inGuild: () => true, guildId: 'g', channelId: 'c', user: { id: user }, message: { id: message, flags }, customId: 'wd:mean:vi:học sinh', isChatInputCommand: () => false, isButton: () => true,
       deferReply: async (m) => { seen.flags = m.flags; }, editReply: async (m) => { seen.content = m.content; } }, d);
-    assert.equal(seen.flags, 64);
+    d.seen = seen.flags;
     return seen.content;
   };
   assert.match(await ask(), /Chưa lấy được[^]*vi\.wiktionary/); // lỗi mạng thì lần sau vẫn tra lại
+  assert.equal(d.seen, undefined); // cả kênh thấy
   d.store.setLang('e', 'en');
   assert.match(await ask('e'), /No definition[^]*vi\.wiktionary/);
   entries = [{ url: 'https://vi.wiktionary.org/wiki/x', definitions: ['Trẻ em học tập ở nhà trường.'] }];
-  for (const u of ['a', 'b', 'c']) assert.match(await ask(u), /\*\*học sinh\*\*\n- Trẻ em học tập/);
+  for (const u of ['a', 'b', 'c']) {
+    assert.match(await ask(u), /\*\*học sinh\*\*\n- Trẻ em học tập/);
+    assert.equal(d.seen, 64); // tin này đã có người bấm
+  }
   assert.equal(calls, 3);
+  await ask('e', 'm2'); // tin chung thì theo ngôn ngữ của server, không theo người bấm
+  assert.equal(d.seen, undefined);
+  assert.equal(calls, 3);
+  await ask('a', 'm3', true);
+  assert.equal(d.seen, 64); // từ của ngày: người khác có thể chưa đoán
   // Từ của ngày: xong mới có nút, tin khoe ra kênh thì không vì sẽ lộ đáp án.
   const win = await act(d, 'modal', `wd:word:${day}`, 'học sinh', 'z');
   assert.deepEqual(ids(win.view), ['wd:mean:vi:học sinh']);
@@ -342,7 +352,7 @@ test('nghĩa viết tay: đúng dạng, đều là đáp án, hiện ngay mà kh
   d.dict.online.definitions = async () => { calls++; return [{ url: 'https://en.wiktionary.org/wiki/x', definitions: ['musician'] }]; };
   const ask = async (word, user) => {
     let content;
-    await handleGames({ inGuild: () => true, guildId: 'g', channelId: 'c', user: { id: user }, customId: `wd:mean:vi:${word}`, isChatInputCommand: () => false, isButton: () => true,
+    await handleGames({ inGuild: () => true, guildId: 'g', channelId: 'c', user: { id: user }, message: { id: word, flags: { has: () => false } }, customId: `wd:mean:vi:${word}`, isChatInputCommand: () => false, isButton: () => true,
       deferReply: async () => {}, editReply: async (m) => { content = m.content; } }, d);
     return content;
   };

@@ -48,7 +48,7 @@ Gõ `hbhelp`, `/help` hoặc nhắc tên bot để xem lệnh ngay trong Discord
 | `hbdaily` | Điểm danh nhận xu và hộp quà, thưởng tăng đến ngày thứ bảy. Đủ 7 ngày liền được 1 thẻ giữ chuỗi (tối đa 2). Vắng mà hết thẻ thì chuỗi còn một nửa |
 | `hbquest` | Ba nhiệm vụ trong ngày, giống nhau cho cả server. Gõ lại để nhận thưởng |
 | `hbcash`, `hbtop`, `hbtop zoo`, `hbgive @bạn 5k` | Xem ví, bảng xếp hạng xu, bảng xếp hạng sưu tập thú và cho xu |
-| `hbvtv`, `hbvtv 5`, `hbvtv stop` | Vua Tiếng Việt: một câu, hoặc trận tối đa 10 câu khó dần có bảng điểm. Giải càng sớm càng nhiều xu |
+| `hbvtv`, `hbvtv 5`, `hbvtv stop` | Vua Tiếng Việt: một câu, hoặc trận tối đa 10 câu khó dần có bảng điểm. Giải càng sớm càng nhiều xu. Lộ đáp án thì có nút ❓ xem nghĩa |
 | `hbfish` | Quăng câu, chờ 30 giây. Có thể gặp rương báu (xu, mồi, bùa) hoặc cá lớn phải bấm đúng ô hai lần |
 | `hbgo`, `hbshop`, `hbbait`, `hbrod up` | Đổi vùng câu (mở theo cấp), mua mồi, móc mồi, nâng cần |
 | `hbinv`, `hbsell`, `hbdex`, `hbrecord` | Túi cá, bán cá, sổ cá và cá nặng nhất server |
@@ -71,7 +71,7 @@ Tên lệnh và mã món (`river`, `worm`, `chicken`…) đều là tiếng Anh,
 
 Bảng chung: ai cũng đoán được, một người muốn đoán hai lượt liền phải chờ 15 giây. Người đoán ra được 400 xu, người góp lượt được 100 xu, mỗi ngày tính thưởng 10 ván. Ván lưu trong database nên khởi động lại vẫn chơi tiếp.
 
-Xong ván thì có nút ❓ xem nghĩa của đáp án, chỉ người bấm thấy. Nghĩa lấy từ Wiktionary và DictionaryAPI như ❓ của nối từ.
+Xong ván thì có nút ❓ xem nghĩa của đáp án (cả Wordle và Vua Tiếng Việt): người đầu tiên bấm thì cả kênh cùng thấy, bấm lại thì chỉ người bấm thấy. Từ của ngày luôn riêng tư. Nghĩa lấy từ Wiktionary và DictionaryAPI như ❓ của nối từ.
 
 Từ của ngày đổi lúc 0 giờ giờ Việt Nam, mỗi server một từ, danh sách ở `data/wordle-vi.txt` và `data/wordle-en.txt`. Từ tiếng Anh 6 và 7 chữ cái chỉ có ở bảng chung, nằm ở `data/wordle-en-long.txt`. Tiếng Việt đoán theo chữ cái không dấu của từ 2 tiếng. Thứ tự từ trộn với chuỗi bí mật trong database nên đọc code không đoán trước được. Đoán càng ít lượt càng nhiều xu, thắng nhiều ngày liền có thêm.
 

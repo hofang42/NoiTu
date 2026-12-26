@@ -377,3 +377,24 @@ test('vua tiếng việt: đủ từ thông dụng, chơi 1.000 câu không gặ
   const answers = replies.filter(Boolean).map((r) => /Đáp án là \*\*(.+?)\*\*/.exec(r)[1]);
   assert.equal(new Set(answers).size, 1000);
 });
+test('Vua Tiếng Việt: lộ đáp án thì có nút xem nghĩa, bấm câu tiếp theo vẫn còn', async () => {
+  const d = setup();
+  const mean = (w) => `wd:mean:vi:${w}`;
+  await say(d, 'a', 'hbvtv');
+  assert.doesNotMatch(JSON.stringify(d.posts), /wd:mean/); // chưa giải thì không lộ
+  const won = await say(d, 'b', 'sinh học'); // từ ghép khác thì tra đúng từ đó
+  assert.deepEqual(ids(won.last), ['vtv:next:sinh học', mean('sinh học')]);
+  assert.deepEqual(ids((await press(d, 'a', 'vtv:next:sinh học')).update), [mean('sinh học')]);
+  assert.equal(d.vtv.active('c'), true);
+  await d.timers.at(-1)();
+  assert.deepEqual(d.posts.at(-1).components, []); // gợi ý
+  await d.timers.at(-1)();
+  assert.deepEqual(ids(d.posts.at(-1)), ['vtv:next:học sinh', mean('học sinh')]);
+  assert.deepEqual((await press(d, 'a', 'vtv:next')).update.components, []); // nút của tin cũ
+  await say(d, 'a', 'hbvtv stop');
+  assert.deepEqual(ids(d.posts.at(-1)), ['vtv:next:học sinh', mean('học sinh')]);
+  await say(d, 'a', 'hbvtv 2');
+  assert.deepEqual(ids((await say(d, 'a', 'học sinh')).last), [mean('học sinh')]);
+  await say(d, 'a', 'hbvtv stop'); // đang nghỉ giữa hai câu
+  assert.deepEqual(ids(d.posts.at(-1)), []);
+});

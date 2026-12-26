@@ -25,8 +25,9 @@ import { AutoHunt } from './auto.js';
 import { Hunting } from './hunting.js';
 import { Progress } from './progress.js';
 import { TRIVIA_PREFIX, Trivia } from './trivia.js';
-import { MEANING_PREFIX, WORDLE_PREFIX, Wordle } from './wordle.js';
-import { VTV_NEXT, VuaTiengViet } from './vtv.js';
+import { MEANING_PREFIX } from './meaning.js';
+import { WORDLE_PREFIX, Wordle } from './wordle.js';
+import { VTV_NEXT, VuaTiengViet, answerButtons } from './vtv.js';
 import { WILD_PREFIX, Wild } from './wild.js';
 import { WOLF_PREFIX, Werewolf } from './werewolf.js';
 
@@ -168,11 +169,23 @@ async function meaningOf(lang, word, { store, dict }, vi = lang === 'vi') {
 /** Nghĩa đã tra, vì sau một ván cả kênh thường cùng bấm xem một từ. */
 const meanings = new Map();
 const MEANINGS_MAX = 200;
-/** Nút xem nghĩa đáp án Wordle: chỉ người bấm thấy, để không ai làm rối kênh. */
-async function handleMeaning(interaction, deps, t) {
+/** Các tin đã có người bấm xem nghĩa. */
+const explained = new Set();
+/**
+ * Nút xem nghĩa đáp án Wordle và Vua Tiếng Việt. Người bấm đầu tiên thì cả kênh cùng thấy, những lần sau chỉ người bấm thấy để khỏi lặp.
+ * Từ của ngày nằm trong tin riêng nên nghĩa cũng riêng, vì người khác trong server có thể chưa đoán.
+ */
+async function handleMeaning(interaction, deps) {
   const [lang, word] = interaction.customId.slice(MEANING_PREFIX.length).split(':');
-  await interaction.deferReply({ flags: MessageFlags.Ephemeral }); // tra mạng có thể lâu hơn 3 giây
-  const id = `${lang}:${word}`;
+  const { message, guildId, user } = interaction;
+  const alone = message.flags.has(MessageFlags.Ephemeral) || explained.has(message.id);
+  if (!alone) {
+    if (explained.size >= MEANINGS_MAX) explained.delete(explained.values().next().value);
+    explained.add(message.id);
+  }
+  await interaction.deferReply(alone ? { flags: MessageFlags.Ephemeral } : {}); // tra mạng có thể lâu hơn 3 giây
+  const t = speak(deps.store, guildId, alone ? user.id : undefined);
+  const id = `${t.lang}:${lang}:${word}`;
   let content = meanings.get(id);
   if (!content) {
     const r = await meaningOf(lang, word, deps, t.lang === 'vi');
@@ -455,7 +468,7 @@ export async function handleGames(interaction, deps) {
     return interaction.reply({ ...msg, flags: msg.flags | MessageFlags.Ephemeral });
   }
   if (interaction.inGuild() && interaction.customId?.startsWith(MEANING_PREFIX)) {
-    return handleMeaning(interaction, deps, speak(store, interaction.guildId, interaction.user.id));
+    return handleMeaning(interaction, deps);
   }
   if (interaction.inGuild() && (interaction.isChatInputCommand?.() ? interaction.commandName === 'wordle' : interaction.customId?.startsWith(WORDLE_PREFIX))) {
     return wordle.handle(interaction);
@@ -473,11 +486,11 @@ export async function handleGames(interaction, deps) {
     return fishing.handle({ customId, guildId, user, whisper, update: (msg) => interaction.update({ ...msg, allowedMentions: { parse: [] } }) });
   }
   if (customId.startsWith(TRIVIA_PREFIX)) return whisper(trivia.pick(customId, channelId, user.id, t));
-  if (customId === VTV_NEXT) {
+  if (customId === VTV_NEXT || customId.startsWith(`${VTV_NEXT}:`)) {
     if (store.game(channelId)) return whisper(t('Kênh này đang có ván nối từ, sang kênh khác chơi nhé.'));
     if (werewolf.active(channelId)) return whisper(t('Kênh này đang chơi Ma Sói, chờ xong ván nhé.'));
     if (vtv.active(channelId)) return whisper(t('Kênh này đang có câu chưa giải.'));
-    await Promise.all([interaction.update({ components: [] }), vtv.start(channelId, guildId, { owner: user.id })]);
+    await Promise.all([interaction.update({ components: answerButtons(customId.slice(VTV_NEXT.length + 1), t, false) }), vtv.start(channelId, guildId, { owner: user.id })]);
     return;
   }
   if (customId.startsWith(WILD_PREFIX)) {
